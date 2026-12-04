@@ -36,8 +36,7 @@ const sendOTPEmail = async (toEmail, otp) => {
         return true;
     } catch (error) {
         console.error(`Failed to send email to ${toEmail}:`, error.message);
-        console.log(`[DEV MODE] You can use this OTP: ${otp}`);
-        return true;
+        return false;
     }
 };
 
