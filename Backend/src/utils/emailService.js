@@ -1,17 +1,78 @@
 const nodemailer = require('nodemailer');
+const axios = require('axios');
 
 const transporter = nodemailer.createTransport({
-    service: 'gmail', // You can use other services like 'smtp' for SendGrid
+    service: 'gmail',
     auth: {
         user: process.env.EMAIL_USER,
         pass: process.env.EMAIL_PASS
-    }
+    },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 10000
 });
+
+/**
+ * Send an email via HTTPS API (Brevo or Resend) when configured, falling back to Gmail SMTP.
+ * HTTPS APIs use port 443, avoiding Render free-tier blocks on outbound SMTP ports 25/465/587.
+ */
+const sendEmail = async ({ fromName, to, subject, html }) => {
+    const senderEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER;
+
+    if (process.env.BREVO_API_KEY) {
+        const res = await axios.post(
+            'https://api.brevo.com/v3/smtp/email',
+            {
+                sender: { name: fromName, email: senderEmail },
+                to: [{ email: to }],
+                subject,
+                htmlContent: html
+            },
+            {
+                headers: {
+                    accept: 'application/json',
+                    'api-key': process.env.BREVO_API_KEY,
+                    'content-type': 'application/json'
+                },
+                timeout: 15000
+            }
+        );
+        return res.data?.messageId || 'brevo-sent';
+    }
+
+    if (process.env.RESEND_API_KEY) {
+        const res = await axios.post(
+            'https://api.resend.com/emails',
+            {
+                from: `${fromName} <${senderEmail}>`,
+                to: [to],
+                subject,
+                html
+            },
+            {
+                headers: {
+                    Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+                    'Content-Type': 'application/json'
+                },
+                timeout: 15000
+            }
+        );
+        return res.data?.id || 'resend-sent';
+    }
+
+    const info = await transporter.sendMail({
+        from: `"${fromName}" <${senderEmail}>`,
+        to,
+        subject,
+        html
+    });
+    return info.messageId;
+};
 
 const sendOTPEmail = async (toEmail, otp) => {
     try {
-        const mailOptions = {
-            from: `"QuickServe" <${process.env.EMAIL_USER}>`,
+        const messageId = await sendEmail({
+            fromName: 'QuickServe',
             to: toEmail,
             subject: 'Your Verification Code',
             html: `
@@ -29,21 +90,20 @@ const sendOTPEmail = async (toEmail, otp) => {
                     <p style="font-size: 12px; color: #999; text-align: center;">If you didn't request this code, you can safely ignore this email.</p>
                 </div>
             `
-        };
-
-        const info = await transporter.sendMail(mailOptions);
-        console.log(`Email sent successfully to ${toEmail}. Message ID: ${info.messageId}`);
+        });
+        console.log(`Email sent successfully to ${toEmail}. Message ID: ${messageId}`);
         return true;
     } catch (error) {
-        console.error(`Failed to send email to ${toEmail}:`, error.message);
+        const detail = error.response?.data ? JSON.stringify(error.response.data) : error.message;
+        console.error(`Failed to send email to ${toEmail}:`, detail);
         return false;
     }
 };
 
 const sendNewProviderEmailToAdmin = async (adminEmail, providerName, aiStatus, aiMessage) => {
     try {
-        const mailOptions = {
-            from: `"QuickServe Admin" <${process.env.EMAIL_USER}>`,
+        const messageId = await sendEmail({
+            fromName: 'QuickServe Admin',
             to: adminEmail,
             subject: 'New Provider Application Pending Review',
             html: `
@@ -67,23 +127,22 @@ const sendNewProviderEmailToAdmin = async (adminEmail, providerName, aiStatus, a
                     </div>
                 </div>
             `
-        };
-
-        const info = await transporter.sendMail(mailOptions);
-        console.log(`Admin notification email sent successfully to ${adminEmail}. Message ID: ${info.messageId}`);
+        });
+        console.log(`Admin notification email sent successfully to ${adminEmail}. Message ID: ${messageId}`);
         return true;
     } catch (error) {
-        console.error(`Failed to send admin notification email to ${adminEmail}:`, error.message);
+        const detail = error.response?.data ? JSON.stringify(error.response.data) : error.message;
+        console.error(`Failed to send admin notification email to ${adminEmail}:`, detail);
         return false;
     }
 };
 
 const sendDisputeEmail = async (providerEmail, subject, text) => {
     try {
-        const mailOptions = {
-            from: `"QuickServe Admin" <${process.env.EMAIL_USER}>`,
+        const messageId = await sendEmail({
+            fromName: 'QuickServe Admin',
             to: providerEmail,
-            subject: subject,
+            subject,
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;">
                     <h2 style="color: #ef4444; text-align: center;">New Dispute Filed</h2>
@@ -96,26 +155,25 @@ const sendDisputeEmail = async (providerEmail, subject, text) => {
                     </div>
                 </div>
             `
-        };
-
-        const info = await transporter.sendMail(mailOptions);
-        console.log(`Dispute email sent successfully to ${providerEmail}. Message ID: ${info.messageId}`);
+        });
+        console.log(`Dispute email sent successfully to ${providerEmail}. Message ID: ${messageId}`);
         return true;
     } catch (error) {
-        console.error(`Failed to send dispute email to ${providerEmail}:`, error.message);
+        const detail = error.response?.data ? JSON.stringify(error.response.data) : error.message;
+        console.error(`Failed to send dispute email to ${providerEmail}:`, detail);
         throw error; // Rethrow to let the controller catch it
     }
 };
 
 const sendStatusUpdateEmail = async (providerEmail, status) => {
     try {
-        let titleColor = status === 'suspended' ? '#ef4444' : '#10b981';
-        let statusMessage = status === 'suspended' 
-            ? 'Your account has been suspended by the administrator.' 
+        const titleColor = status === 'suspended' ? '#ef4444' : '#10b981';
+        const statusMessage = status === 'suspended'
+            ? 'Your account has been suspended by the administrator.'
             : `Your account status has been updated to: ${status}.`;
 
-        const mailOptions = {
-            from: `"QuickServe Admin" <${process.env.EMAIL_USER}>`,
+        const messageId = await sendEmail({
+            fromName: 'QuickServe Admin',
             to: providerEmail,
             subject: 'Account Status Update',
             html: `
@@ -126,13 +184,12 @@ const sendStatusUpdateEmail = async (providerEmail, status) => {
                     <p style="font-size: 14px; color: #666;">If you have any questions or believe this was a mistake, please contact support.</p>
                 </div>
             `
-        };
-
-        const info = await transporter.sendMail(mailOptions);
-        console.log(`Status update email sent successfully to ${providerEmail}. Message ID: ${info.messageId}`);
+        });
+        console.log(`Status update email sent successfully to ${providerEmail}. Message ID: ${messageId}`);
         return true;
     } catch (error) {
-        console.error(`Failed to send status update email to ${providerEmail}:`, error.message);
+        const detail = error.response?.data ? JSON.stringify(error.response.data) : error.message;
+        console.error(`Failed to send status update email to ${providerEmail}:`, detail);
         // Do not throw so it doesn't break the controller flow
         return false;
     }
