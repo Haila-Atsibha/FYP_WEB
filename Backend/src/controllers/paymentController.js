@@ -39,7 +39,7 @@ exports.initializePayment = async (req, res) => {
                 last_name: lastName,
                 tx_ref: tx_ref,
                 callback_url: `${process.env.BACKEND_URL || 'http://localhost:5000'}/api/payments/verify-payment/${tx_ref}`,
-                return_url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/provider/subscription-success?tx_ref=${tx_ref}`,
+                return_url: `${process.env.FRONTEND_URL || 'https://quickservehbm.vercel.app'}/provider/subscription-success?tx_ref=${tx_ref}`,
                 "customization[title]": "QuickServe Subscription",
                 "customization[description]": "Monthly provider subscription fee"
             },
