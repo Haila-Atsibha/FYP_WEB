@@ -126,6 +126,16 @@ export function AuthProvider({ children }) {
     router.push("/");
   }, [router]);
 
+  const updateUser = useCallback((partial) => {
+    setUser((prev) => {
+      const next = { ...(prev || {}), ...(partial || {}) };
+      try {
+        localStorage.setItem("user", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
   // Auto-logout after 10 minutes of inactivity
   useEffect(() => {
     let timeoutId;
@@ -155,7 +165,7 @@ export function AuthProvider({ children }) {
   }, [user, logout]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, forgotPassword, resetPassword, verifyResetOtp, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, forgotPassword, resetPassword, verifyResetOtp, updateUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

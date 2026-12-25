@@ -1,53 +1,61 @@
 "use client";
 
-import React from 'react';
+import React from "react";
 
 const Skeleton = ({ className = "" }) => {
-    return (
-        <div className={`animate-pulse bg-surface-hover rounded-md ${className}`}></div>
-    );
+  return (
+    <div
+      className={`animate-pulse bg-surface-subtle rounded-lg ${className}`}
+      aria-hidden="true"
+    />
+  );
 };
 
 export const CardSkeleton = () => (
-    <div className="bg-surface border border-border p-6 rounded-2xl shadow-sm">
-        <Skeleton className="h-4 w-24 mb-4" />
-        <Skeleton className="h-8 w-16" />
+  <div className="bg-surface border border-border p-5 rounded-2xl shadow-[var(--card-shadow)] space-y-3">
+    <div className="flex items-center justify-between">
+      <Skeleton className="h-3.5 w-24" />
+      <Skeleton className="h-9 w-9 rounded-xl" />
     </div>
+    <Skeleton className="h-7 w-20" />
+    <Skeleton className="h-3 w-16" />
+  </div>
 );
 
 export const TableSkeleton = ({ rows = 5 }) => (
-    <div className="w-full space-y-4">
-        {[...Array(rows)].map((_, i) => (
-            <div key={i} className="flex space-x-4">
-                <Skeleton className="h-12 w-full" />
-            </div>
-        ))}
-    </div>
+  <div className="w-full space-y-3 p-4">
+    {[...Array(rows)].map((_, i) => (
+      <Skeleton key={i} className="h-12 w-full rounded-xl" />
+    ))}
+  </div>
 );
 
 export const CategorySkeleton = () => (
-    <div className="bg-surface border border-border p-6 rounded-3xl shadow-sm space-y-4 h-48">
-        <div className="flex justify-between">
-            <Skeleton className="h-12 w-12 rounded-2xl" />
-            <Skeleton className="h-4 w-20 rounded-full" />
-        </div>
-        <Skeleton className="h-6 w-3/4" />
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-4 w-1/2" />
+  <div className="bg-surface border border-border p-6 rounded-2xl shadow-[var(--card-shadow)] space-y-4">
+    <div className="flex justify-between items-center">
+      <Skeleton className="h-11 w-11 rounded-xl" />
+      <Skeleton className="h-5 w-20 rounded-full" />
     </div>
+    <Skeleton className="h-5 w-2/3" />
+    <div className="space-y-2">
+      <Skeleton className="h-3.5 w-full" />
+      <Skeleton className="h-3.5 w-4/5" />
+    </div>
+    <Skeleton className="h-4 w-28" />
+  </div>
 );
 
 export const ProviderSkeleton = () => (
-    <div className="flex items-center justify-between p-3 border border-border/50 rounded-xl">
-        <div className="flex items-center gap-3">
-            <Skeleton className="h-10 w-10 rounded-full" />
-            <div className="space-y-2">
-                <Skeleton className="h-3 w-24" />
-                <Skeleton className="h-2 w-16" />
-            </div>
-        </div>
-        <Skeleton className="h-3 w-10" />
+  <div className="flex items-center justify-between p-4 bg-surface border border-border rounded-2xl">
+    <div className="flex items-center gap-3">
+      <Skeleton className="h-11 w-11 rounded-full" />
+      <div className="space-y-2">
+        <Skeleton className="h-3.5 w-28" />
+        <Skeleton className="h-3 w-16" />
+      </div>
     </div>
+    <Skeleton className="h-7 w-16 rounded-lg" />
+  </div>
 );
 
 export default Skeleton;

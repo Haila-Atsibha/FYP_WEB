@@ -16,12 +16,12 @@ export default function ThemeToggle({ className = "" }) {
     <button
       type="button"
       onClick={toggleTheme}
-      className={`flex items-center justify-center w-9 h-9 rounded-full border border-border bg-surface/80 text-foreground hover:bg-surface-hover transition-colors ${className}`}
+      className={`inline-flex items-center justify-center w-9 h-9 rounded-xl border border-border bg-surface text-text-secondary hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer ${className}`}
       title={isLight ? "Switch to dark mode" : "Switch to light mode"}
       aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
       suppressHydrationWarning
     >
-      {!mounted ? <Sun size={18} /> : isLight ? <Moon size={18} /> : <Sun size={18} />}
+      {!mounted ? <Moon size={16} /> : isLight ? <Moon size={16} /> : <Sun size={16} />}
     </button>
   );
 }

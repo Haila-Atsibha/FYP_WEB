@@ -1,37 +1,40 @@
 "use client";
 
-import React from 'react';
-import { X, CheckCircle, AlertCircle, Info, AlertTriangle } from 'lucide-react';
+import React from "react";
+import { X, CheckCircle2, AlertCircle, Info, AlertTriangle } from "lucide-react";
 
 const icons = {
-    success: <CheckCircle className="text-green-500" size={20} />,
-    error: <AlertCircle className="text-red-500" size={20} />,
-    warning: <AlertTriangle className="text-yellow-500" size={20} />,
-    info: <Info className="text-blue-500" size={20} />,
+  success: <CheckCircle2 className="text-success" size={18} />,
+  error: <AlertCircle className="text-danger" size={18} />,
+  warning: <AlertTriangle className="text-warning" size={18} />,
+  info: <Info className="text-info" size={18} />,
 };
 
-const styles = {
-    success: "bg-green-50 border-green-100 text-green-800",
-    error: "bg-red-50 border-red-100 text-red-800",
-    warning: "bg-yellow-50 border-yellow-100 text-yellow-800",
-    info: "bg-blue-50 border-blue-100 text-blue-800",
+const accents = {
+  success: "border-l-success",
+  error: "border-l-danger",
+  warning: "border-l-warning",
+  info: "border-l-info",
 };
 
 export default function Toast({ toast, onRemove }) {
-    return (
-        <div className={`flex items-center gap-3 p-4 rounded-2xl border shadow-lg animate-in slide-in-from-right-full duration-300 min-w-[260px] max-w-[calc(100vw-2rem)] ${styles[toast.type] || styles.info}`}>
-            <div className="shrink-0">
-                {icons[toast.type] || icons.info}
-            </div>
-            <div className="flex-1 font-bold text-sm">
-                {toast.message}
-            </div>
-            <button
-                onClick={() => onRemove(toast.id)}
-                className="shrink-0 text-gray-400 hover:text-gray-600 transition-colors"
-            >
-                <X size={16} />
-            </button>
-        </div>
-    );
+  return (
+    <div
+      role="status"
+      className={`flex items-center gap-3 p-3.5 rounded-xl bg-surface border border-border border-l-4 ${
+        accents[toast.type] || accents.info
+      } shadow-[var(--popover-shadow)] min-w-[260px] max-w-[calc(100vw-2rem)]`}
+    >
+      <div className="shrink-0">{icons[toast.type] || icons.info}</div>
+      <div className="flex-1 text-sm font-medium text-foreground">{toast.message}</div>
+      <button
+        type="button"
+        onClick={() => onRemove(toast.id)}
+        className="shrink-0 p-1 rounded-lg text-text-muted hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
+        aria-label="Dismiss notification"
+      >
+        <X size={15} />
+      </button>
+    </div>
+  );
 }

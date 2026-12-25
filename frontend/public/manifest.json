@@ -1,0 +1,17 @@
+{
+  "name": "QuickServe — Service Marketplace",
+  "short_name": "QuickServe",
+  "description": "Discover verified service providers, schedule bookings, and communicate securely.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fa",
+  "theme_color": "#0f2a43",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

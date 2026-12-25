@@ -768,4 +768,20 @@ export const am = {
   admin_ai_modal_title: "በ AI የተፈቀደ - የሰነድ ግምገማ",
   admin_ai_missing: "ጠፍቷል",
   admin_ai_note: "ማሳሰቢያ: የትምህርት ሰነዶች በመጠባበቅ ላይ ባሉ ማረጋገጫዎች ገጽ ውስጥ ይታያሉ። ይህ የ AI ዝርዝር ለፍጥነት ሲባል ቀላል ሆኖ ተዘጋጅቷል።",
+
+  // Additional UI labels
+  nav_how_it_works: "እንዴት እንደሚሰራ",
+  nav_categories: "ምድቦች",
+  nav_browse_marketplace: "ገበያውን ያስሱ",
+  sidebar_notifications: "ማሳወቂያዎች",
+  sidebar_inactive_providers: "ንቁ ያልሆኑ አቅራቢዎች",
+  home_how_it_works_title: "QuickServe እንዴት ይሰራል",
+  home_how_it_works_subtitle: "ታማኝ ባለሙያ ከማግኘት እስከ ስራ ማጠናቀቅ ድረስ በአራት ቀላል ደረጃዎች።",
+  home_featured_services_title: "ተመራጭ አገልግሎቶች",
+  home_featured_services_subtitle: "በተረጋገጡ ባለሙያዎች የሚሰጡ አገልግሎቶችን ያስሱ።",
+  home_top_providers_title: "ከፍተኛ ደረጃ ያላቸው አቅራቢዎች",
+  home_testimonials_title: "በደንበኞች እና በባለሙያዎች የታመነ",
+  availability_manage_title: "ተገኝነትን ያስተዳድሩ",
+  availability_manage_desc: "አዲስ ትዕዛዞችን መቀበል የማይችሉባቸውን ቀናት ያግዱ።",
+  availability_block_date: "ቀን አግድ",
 };

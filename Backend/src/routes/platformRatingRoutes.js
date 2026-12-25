@@ -4,6 +4,9 @@ const platformRatingController = require('../controllers/platformRatingControlle
 const protect = require('../middlewares/authMiddleware');
 const authorizeRoles = require('../middlewares/roleMiddleware');
 
+// Public testimonials endpoint (no sensitive user data)
+router.get('/public', platformRatingController.getPublicTestimonials);
+
 router.use(protect);
 
 router.post('/platform', platformRatingController.submitRating);

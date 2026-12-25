@@ -1,17 +1,33 @@
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // ensure turbopack uses the frontend folder as root to avoid workspace lockfile conflicts
   turbopack: {
-    root: ".",
+    root: path.resolve(__dirname),
+  },
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "**.supabase.co",
+      },
+      {
+        protocol: "https",
+        hostname: "**.supabase.in",
+      },
+    ],
   },
   experimental: {
-    optimizePackageImports: ['lucide-react'],
+    optimizePackageImports: ["lucide-react"],
   },
   async rewrites() {
     return [
       {
         source: "/favicon.ico",
-        destination: "/vercel.svg",
+        destination: "/icon.svg",
       },
     ];
   },

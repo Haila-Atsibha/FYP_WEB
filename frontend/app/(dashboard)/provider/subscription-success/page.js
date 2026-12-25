@@ -11,90 +11,91 @@ import api from "../../../../src/services/api";
 import { useTranslation } from "../../../../src/hooks/useTranslation";
 
 function SubscriptionSuccessContent() {
-    const { t } = useTranslation();
-    const searchParams = useSearchParams();
-    const tx_ref = searchParams.get("tx_ref");
-    const [status, setStatus] = useState("verifying"); // verifying, success, error
+  const { t } = useTranslation();
+  const searchParams = useSearchParams();
+  const tx_ref = searchParams.get("tx_ref");
+  const [status, setStatus] = useState("verifying");
 
-    useEffect(() => {
-        const verify = async () => {
-            if (!tx_ref) {
-                setStatus("success"); // Assume success if no ref, but better to have it
-                return;
-            }
+  useEffect(() => {
+    const verify = async () => {
+      if (!tx_ref) {
+        setStatus("success");
+        return;
+      }
+      try {
+        await api.get(`/api/payments/verify-payment/${tx_ref}`);
+        setStatus("success");
+      } catch (err) {
+        console.error("Verification failed:", err);
+        setStatus("error");
+      }
+    };
+    verify();
+  }, [tx_ref]);
 
-            try {
-                await api.get(`/api/payments/verify-payment/${tx_ref}`);
-                setStatus("success");
-            } catch (err) {
-                console.error("Verification failed:", err);
-                setStatus("error");
-            }
-        };
-
-        verify();
-    }, [tx_ref]);
-
-    return (
-        <div className="flex flex-col items-center justify-center min-h-[60vh] text-center space-y-8 animate-in fade-in zoom-in duration-700">
-            {status === "verifying" ? (
-                <div className="space-y-4">
-                    <Loader2 className="w-16 h-16 text-primary animate-spin mx-auto" />
-                    <h2 className="text-2xl font-bold">{t("verifying_payment")}</h2>
-                    <p className="text-text-muted">{t("verifying_payment_desc")}</p>
-                </div>
-            ) : status === "error" ? (
-                <div className="space-y-4">
-                    <AlertCircle className="w-16 h-16 text-red-500 mx-auto" />
-                    <h2 className="text-2xl font-bold text-red-500">{t("verification_pending")}</h2>
-                    <p className="text-text-muted">{t("verification_pending_desc")}</p>
-                    <Link href="/provider">
-                        <Button>{t("btn_go_to_dashboard")}</Button>
-                    </Link>
-                </div>
-            ) : (
-                <>
-                    <div className="relative">
-                        <div className="w-24 h-24 bg-green-500/10 rounded-full flex items-center justify-center mb-4">
-                            <CheckCircle2 className="w-16 h-16 text-green-500" />
-                        </div>
-                        <div className="absolute top-0 right-0 -mr-2 -mt-2 w-8 h-8 bg-green-500 rounded-full border-4 border-background flex items-center justify-center animate-bounce">
-                            <CheckCircle2 className="w-4 h-4 text-white" />
-                        </div>
-                    </div>
-
-                    <div className="space-y-3">
-                        <h1 className="text-4xl font-black text-foreground tracking-tight">{t("payment_successful")}</h1>
-                        <p className="text-text-muted text-lg max-w-md mx-auto">
-                            {t("payment_successful_desc")}
-                        </p>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-4 w-full max-w-md">
-                        <Link href="/provider" className="flex-1">
-                            <Button className="w-full flex items-center justify-center gap-2">
-                                <Home className="w-4 h-4" /> {t("btn_go_to_dashboard")}
-                            </Button>
-                        </Link>
-                    </div>
-                </>
-            )}
-        </div>
-    );
+  return (
+    <div className="max-w-lg mx-auto my-12 bg-surface border border-border rounded-2xl p-8 sm:p-10 shadow-[var(--card-shadow)] text-center space-y-5">
+      {status === "verifying" ? (
+        <>
+          <Loader2 className="w-12 h-12 text-secondary animate-spin mx-auto" />
+          <h1 className="text-xl font-bold font-heading text-foreground">
+            {t("verifying_payment")}
+          </h1>
+          <p className="text-sm text-text-muted">{t("verifying_payment_desc")}</p>
+        </>
+      ) : status === "error" ? (
+        <>
+          <div className="w-14 h-14 bg-danger-soft text-danger rounded-2xl flex items-center justify-center mx-auto">
+            <AlertCircle size={28} />
+          </div>
+          <h1 className="text-xl font-bold font-heading text-foreground">
+            {t("verification_pending")}
+          </h1>
+          <p className="text-sm text-text-muted">{t("verification_pending_desc")}</p>
+          <Link href="/provider" className="inline-block pt-2">
+            <Button>
+              <Home size={16} />
+              {t("btn_go_to_dashboard")}
+            </Button>
+          </Link>
+        </>
+      ) : (
+        <>
+          <div className="w-14 h-14 bg-success-soft text-success rounded-2xl flex items-center justify-center mx-auto">
+            <CheckCircle2 size={30} />
+          </div>
+          <h1 className="text-2xl font-bold font-heading text-foreground">
+            {t("payment_successful")}
+          </h1>
+          <p className="text-sm text-text-muted leading-relaxed">
+            {t("payment_successful_desc")}
+          </p>
+          <Link href="/provider" className="inline-block pt-2">
+            <Button size="lg">
+              <Home size={16} />
+              {t("btn_go_to_dashboard")}
+            </Button>
+          </Link>
+        </>
+      )}
+    </div>
+  );
 }
 
 export default function SubscriptionSuccess() {
-    return (
-        <ProtectedRoute roles={["provider"]}>
-            <DashboardLayout>
-                <Suspense fallback={
-                    <div className="flex flex-col items-center justify-center min-h-[60vh]">
-                        <Loader2 className="w-16 h-16 text-primary animate-spin" />
-                    </div>
-                }>
-                    <SubscriptionSuccessContent />
-                </Suspense>
-            </DashboardLayout>
-        </ProtectedRoute>
-    );
+  return (
+    <ProtectedRoute roles={["provider"]}>
+      <DashboardLayout>
+        <Suspense
+          fallback={
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="w-10 h-10 text-secondary animate-spin" />
+            </div>
+          }
+        >
+          <SubscriptionSuccessContent />
+        </Suspense>
+      </DashboardLayout>
+    </ProtectedRoute>
+  );
 }

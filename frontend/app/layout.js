@@ -5,40 +5,48 @@ import { ToastProvider } from "../src/context/ToastContext";
 import { LanguageProvider } from "../src/context/LanguageContext";
 import { ThemeProvider } from "../src/context/ThemeContext";
 import Navbar from "../src/components/Navbar";
-import { Toaster } from "react-hot-toast";
-import ThreeBackground from "../src/components/ThreeBackground";
+import ToastContainer from "../src/components/ToastContainer";
 
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const outfit = Outfit({
   variable: "--font-outfit",
   subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata = {
-  title: "QuickServe - Fast, Premium Service",
-  description: "Marketplace connecting job seekers with trusted service providers",
+  title: "QuickServe — Trusted Local Service Marketplace",
+  description:
+    "Discover verified service providers, compare services, schedule bookings, and communicate securely on QuickServe.",
+  manifest: "/manifest.json",
   icons: {
-    icon: "/vercel.svg",
+    icon: "/icon.svg",
   },
+};
+
+export const viewport = {
+  themeColor: "#0f2a43",
+  width: "device-width",
+  initialScale: 1,
 };
 
 const themeInitScript = `
 (function () {
   try {
     var stored = localStorage.getItem("app-theme");
-    var prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
-    var theme = stored === "light" || stored === "dark" ? stored : (prefersLight ? "light" : "dark");
+    var theme = stored === "light" || stored === "dark" ? stored : "light";
     var root = document.documentElement;
-    if (theme === "light") {
-      root.classList.add("light");
-      root.classList.remove("dark");
-    } else {
+    if (theme === "dark") {
       root.classList.add("dark");
       root.classList.remove("light");
+    } else {
+      root.classList.add("light");
+      root.classList.remove("dark");
     }
   } catch (e) {}
 })();
@@ -51,16 +59,15 @@ export default function RootLayout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body
-        className={`${inter.variable} ${outfit.variable} antialiased flex flex-col min-h-screen`}
+        className={`${inter.variable} ${outfit.variable} antialiased flex flex-col min-h-screen bg-background text-foreground`}
       >
         <LanguageProvider>
           <ThemeProvider>
             <AuthProvider>
               <ToastProvider>
-                <ThreeBackground />
                 <Navbar />
                 <main className="flex-1 flex flex-col relative z-0">{children}</main>
-                <Toaster position="top-center" reverseOrder={false} />
+                <ToastContainer />
               </ToastProvider>
             </AuthProvider>
           </ThemeProvider>

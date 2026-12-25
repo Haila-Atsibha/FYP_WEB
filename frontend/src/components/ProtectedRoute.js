@@ -13,7 +13,6 @@ export default function ProtectedRoute({ children, roles }) {
       if (!user) {
         router.push("/auth/login");
       } else if (roles && !roles.includes(user.role)) {
-        // unauthorized
         router.push("/");
       }
     }
@@ -21,8 +20,9 @@ export default function ProtectedRoute({ children, roles }) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+      <div className="flex flex-col items-center justify-center min-h-screen bg-background gap-3">
+        <div className="w-9 h-9 rounded-full border-2 border-border border-t-secondary animate-spin" />
+        <p className="text-xs font-medium text-text-muted">Loading workspace…</p>
       </div>
     );
   }

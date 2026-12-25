@@ -767,4 +767,20 @@ export const en = {
   admin_ai_modal_title: "AI Approved - Document Review",
   admin_ai_missing: "Missing",
   admin_ai_note: "Note: Educational documents are shown in the pending verification screen. This AI-approved list is kept lightweight for speed.",
+
+  // Additional UI labels
+  nav_how_it_works: "How It Works",
+  nav_categories: "Categories",
+  nav_browse_marketplace: "Browse Marketplace",
+  sidebar_notifications: "Notifications",
+  sidebar_inactive_providers: "Inactive Providers",
+  home_how_it_works_title: "How QuickServe works",
+  home_how_it_works_subtitle: "From finding a trusted specialist to confirming completion in four simple steps.",
+  home_featured_services_title: "Featured services",
+  home_featured_services_subtitle: "Browse ready-to-book services offered by verified professionals.",
+  home_top_providers_title: "Top-rated service providers",
+  home_testimonials_title: "Trusted by customers and pros",
+  availability_manage_title: "Manage Availability",
+  availability_manage_desc: "Block dates when you are unavailable to accept new bookings.",
+  availability_block_date: "Block Date",
 };

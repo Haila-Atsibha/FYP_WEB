@@ -18,39 +18,39 @@ export default function PasswordStrengthIndicator({ password = "" }) {
 
   return (
     <div
-      className="mt-3 rounded-2xl border border-border bg-surface/40 p-3.5 sm:p-4"
+      className="mt-2.5 rounded-xl border border-border bg-surface-subtle p-3.5"
       aria-live="polite"
     >
-      <p className="text-xs font-semibold text-text-muted mb-2.5 uppercase tracking-wide">
+      <p className="text-[11px] font-semibold text-text-muted mb-2 uppercase tracking-wider">
         Password requirements
       </p>
-      <ul className="space-y-2">
+      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
         {RULES.map(({ key, label }) => {
           const met = checks[key];
           const stateClass = !hasInput
             ? "text-text-muted"
             : met
-              ? "text-green-500"
-              : "text-red-400";
+              ? "text-success"
+              : "text-danger";
 
           return (
             <li
               key={key}
-              className={`flex items-center gap-2 text-xs sm:text-sm font-medium transition-colors ${stateClass}`}
+              className={`flex items-center gap-2 text-xs font-medium transition-colors ${stateClass}`}
             >
               <span
-                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                   !hasInput
-                    ? "border-border bg-surface/50"
+                    ? "border-border-strong bg-surface"
                     : met
-                      ? "border-green-500/40 bg-green-500/15"
-                      : "border-red-500/40 bg-red-500/15"
+                      ? "border-success/40 bg-success-soft"
+                      : "border-danger/40 bg-danger-soft"
                 }`}
               >
                 {hasInput ? (
-                  met ? <Check size={12} strokeWidth={3} /> : <X size={12} strokeWidth={3} />
+                  met ? <Check size={10} strokeWidth={3} /> : <X size={10} strokeWidth={3} />
                 ) : (
-                  <span className="h-1.5 w-1.5 rounded-full bg-text-muted/50" />
+                  <span className="h-1 w-1 rounded-full bg-text-muted/60" />
                 )}
               </span>
               {label}
@@ -60,9 +60,9 @@ export default function PasswordStrengthIndicator({ password = "" }) {
       </ul>
 
       {allMet && hasInput && (
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-green-500/30 bg-green-500/10 px-3 py-2 text-xs font-semibold text-green-500 sm:text-sm">
-          <ShieldCheck size={16} className="shrink-0" />
-          Strong password — all requirements met
+        <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-success/20 bg-success-soft px-3 py-1.5 text-xs font-semibold text-success">
+          <ShieldCheck size={14} className="shrink-0" />
+          Strong password
         </div>
       )}
     </div>

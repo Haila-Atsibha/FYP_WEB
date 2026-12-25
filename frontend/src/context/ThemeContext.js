@@ -3,52 +3,51 @@
 import React, { createContext, useState, useEffect } from "react";
 
 export const ThemeContext = createContext({
-    theme: "dark",
-    toggleTheme: () => {},
+  theme: "light",
+  toggleTheme: () => {},
 });
 
 function getStoredTheme() {
-    if (typeof window === "undefined") return null;
-    const stored = localStorage.getItem("app-theme");
-    if (stored === "light" || stored === "dark") return stored;
-    if (window.matchMedia?.("(prefers-color-scheme: light)").matches) return "light";
-    return "dark";
+  if (typeof window === "undefined") return null;
+  const stored = localStorage.getItem("app-theme");
+  if (stored === "light" || stored === "dark") return stored;
+  return "light";
 }
 
 function applyThemeClass(theme) {
-    const root = document.documentElement;
-    if (theme === "light") {
-        root.classList.add("light");
-        root.classList.remove("dark");
-    } else {
-        root.classList.add("dark");
-        root.classList.remove("light");
-    }
+  const root = document.documentElement;
+  if (theme === "dark") {
+    root.classList.add("dark");
+    root.classList.remove("light");
+  } else {
+    root.classList.add("light");
+    root.classList.remove("dark");
+  }
 }
 
 export const ThemeProvider = ({ children }) => {
-    const [theme, setTheme] = useState(() => getStoredTheme() ?? "dark");
+  const [theme, setTheme] = useState("light");
 
-    useEffect(() => {
-        const resolved =
-            getStoredTheme() ??
-            (document.documentElement.classList.contains("light") ? "light" : "dark");
-        setTheme(resolved);
-        applyThemeClass(resolved);
-    }, []);
+  useEffect(() => {
+    const resolved = getStoredTheme() || "light";
+    setTheme(resolved);
+    applyThemeClass(resolved);
+  }, []);
 
-    useEffect(() => {
-        applyThemeClass(theme);
-        localStorage.setItem("app-theme", theme);
-    }, [theme]);
+  useEffect(() => {
+    applyThemeClass(theme);
+    try {
+      localStorage.setItem("app-theme", theme);
+    } catch {}
+  }, [theme]);
 
-    const toggleTheme = () => {
-        setTheme((prevTheme) => (prevTheme === "light" ? "dark" : "light"));
-    };
+  const toggleTheme = () => {
+    setTheme((prevTheme) => (prevTheme === "light" ? "dark" : "light"));
+  };
 
-    return (
-        <ThemeContext.Provider value={{ theme, toggleTheme }}>
-            {children}
-        </ThemeContext.Provider>
-    );
+  return (
+    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+      {children}
+    </ThemeContext.Provider>
+  );
 };

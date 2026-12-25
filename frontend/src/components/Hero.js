@@ -1,64 +1,121 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import { Search, ShieldCheck, Clock, Star, ArrowRight } from "lucide-react";
 import { useTranslation } from "../hooks/useTranslation";
 
 export default function Hero() {
   const { t } = useTranslation();
-  return (
-    <section className="relative min-h-[90vh] flex items-center justify-center overflow-hidden transition-colors duration-500">
-      {/* Background Image */}
-      <div className="absolute inset-0 z-0">
-        {/* Gradient Overlay for Text Readability */}
-        <div className="absolute inset-0 bg-hero-gradient" />
-      </div>
+  const router = useRouter();
+  const [query, setQuery] = useState("");
 
-      <div className="relative z-20 max-w-5xl mx-auto text-center px-4 sm:px-6 mt-12 sm:mt-16 pb-12 sm:pb-16 pt-20 sm:pt-24">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-          className="inline-block mb-6 px-5 py-2 rounded-full backdrop-blur-xl bg-surface/30 border border-primary/30 text-accent font-medium text-sm tracking-wide shadow-[0_0_15px_rgba(99,102,241,0.2)]"
-        >
-          {t("hero_badge")}
-        </motion.div>
-        
-        <motion.h1 
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1, ease: "easeOut", delay: 0.2 }}
-          className="text-4xl sm:text-5xl md:text-7xl font-extrabold text-foreground tracking-tight leading-tight"
-        >
-          {t("hero_title_1")} <br className="hidden md:block" />
-          <span className="text-gradient">{t("hero_title_2")}</span>
-        </motion.h1>
-        
-        <motion.p 
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 1, ease: "easeOut", delay: 0.4 }}
-          className="mt-6 sm:mt-8 text-text-muted text-base sm:text-lg md:text-2xl max-w-2xl mx-auto leading-relaxed"
-        >
-          {t("hero_subtitle")}
-        </motion.p>
-        
-        <motion.div 
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: "easeOut", delay: 0.6 }}
-          className="mt-10 sm:mt-14 flex flex-col sm:flex-row justify-center items-center space-y-3 sm:space-y-0 sm:space-x-6"
-        >
-          <Link href="/services" className="w-full sm:w-auto relative group">
-            <div className="absolute inset-0 bg-primary/40 rounded-full blur-md group-hover:bg-primary/60 transition-all duration-300"></div>
-            <div className="relative bg-gradient-to-r from-primary to-secondary hover:from-primary-hover hover:to-primary text-white px-8 sm:px-10 py-3.5 sm:py-4 rounded-full shadow-lg font-semibold active:scale-95 text-center transition-all duration-300 border border-white/20">
-              {t("hero_order_btn")}
+  const handleSearch = (e) => {
+    e.preventDefault();
+    const trimmed = query.trim();
+    if (trimmed) {
+      router.push(`/services?q=${encodeURIComponent(trimmed)}`);
+    } else {
+      router.push("/services");
+    }
+  };
+
+  return (
+    <section className="relative bg-hero-surface border-b border-border overflow-hidden">
+      <div className="absolute inset-0 bg-grid-subtle opacity-35 pointer-events-none" />
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 lg:py-28">
+        <div className="max-w-3xl mx-auto text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className="inline-flex items-center gap-2 mb-6 px-3.5 py-1.5 rounded-full bg-secondary-soft border border-secondary/20 text-secondary text-xs font-semibold tracking-wide"
+          >
+            <ShieldCheck size={14} />
+            <span>{t("hero_badge")}</span>
+          </motion.div>
+
+          <motion.h1
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.05 }}
+            className="text-4xl sm:text-5xl lg:text-6xl font-bold font-heading text-foreground tracking-tight leading-[1.1]"
+          >
+            {t("hero_title_1")}{" "}
+            <span className="text-secondary">{t("hero_title_2")}</span>
+          </motion.h1>
+
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.1 }}
+            className="mt-5 text-base sm:text-lg text-text-muted max-w-2xl mx-auto leading-relaxed"
+          >
+            {t("hero_subtitle")}
+          </motion.p>
+
+          {/* Search bar */}
+          <motion.form
+            onSubmit={handleSearch}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.15 }}
+            className="mt-8 max-w-2xl mx-auto"
+          >
+            <div className="flex flex-col sm:flex-row gap-2.5 p-2 bg-surface border border-border rounded-2xl shadow-[var(--card-shadow-hover)] focus-within:border-secondary focus-within:ring-2 focus-within:ring-secondary/15 transition-all">
+              <div className="relative flex-1 flex items-center">
+                <Search size={18} className="absolute left-3.5 text-text-muted pointer-events-none" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="What service do you need? e.g. plumber, cleaner, tutor…"
+                  className="w-full bg-transparent pl-10 pr-3 py-2.5 text-sm sm:text-base text-foreground placeholder:text-text-muted focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover text-primary-foreground px-6 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer shrink-0"
+              >
+                {t("hero_order_btn")}
+                <ArrowRight size={16} />
+              </button>
             </div>
-          </Link>
-          <Link href="/auth/register" className="w-full sm:w-auto glass-card text-foreground px-8 sm:px-10 py-3.5 sm:py-4 rounded-full shadow-md hover:bg-surface/80 hover:border-primary/50 transition-all font-semibold active:scale-95 text-center border-white/10 backdrop-blur-lg">
-            {t("hero_create_btn")}
-          </Link>
-        </motion.div>
+          </motion.form>
+
+          {/* Secondary actions */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.4, delay: 0.25 }}
+            className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-text-muted"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck size={14} className="text-secondary" />
+              Identity-verified providers
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Clock size={14} className="text-secondary" />
+              Real-time booking tracking
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Star size={14} className="text-secondary" />
+              Honest customer ratings
+            </span>
+          </motion.div>
+
+          <div className="mt-7 flex items-center justify-center gap-3">
+            <Link
+              href="/auth/register"
+              className="text-sm font-semibold text-primary hover:text-secondary transition-colors inline-flex items-center gap-1"
+            >
+              Offer your services on QuickServe
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+        </div>
       </div>
     </section>
   );

@@ -21,6 +21,25 @@ exports.submitRating = async (req, res) => {
     }
 };
 
+exports.getPublicTestimonials = async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT r.id, r.rating, r.feedback, r.created_at, u.name AS author, u.role
+            FROM platform_ratings r
+            JOIN users u ON r.user_id = u.id
+            WHERE r.rating >= 4
+              AND r.feedback IS NOT NULL
+              AND TRIM(r.feedback) <> ''
+            ORDER BY r.rating DESC, r.created_at DESC
+            LIMIT 6
+        `);
+        res.json(result.rows);
+    } catch (error) {
+        console.error("Error fetching public testimonials:", error);
+        res.status(500).json({ message: "Server error" });
+    }
+};
+
 exports.getPlatformStats = async (req, res) => {
     try {
         const stats = await pool.query("SELECT AVG(rating) as avg_rating, COUNT(*) as total_ratings FROM platform_ratings");

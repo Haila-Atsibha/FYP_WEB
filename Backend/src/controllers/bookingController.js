@@ -7,7 +7,7 @@ const { createNotification } = require('./notificationController');
 exports.createBooking = async (req, res) => {
     try {
         const userId = req.user.id; // customer id
-        const { service_id, description } = req.body;
+        const { service_id, description, scheduled_date, scheduled_time } = req.body;
 
         if (!service_id) {
             return res.status(400).json({ message: "service_id is required" });
@@ -26,13 +26,37 @@ exports.createBooking = async (req, res) => {
         const providerId = service.provider_id;
         const totalPrice = service.price;
 
-        // No longer preventing duplicate pending bookings to allow flexibility
+        // Validate optional preferred date against provider unavailability
+        let targetDate = null;
+        if (scheduled_date && /^\d{4}-\d{2}-\d{2}$/.test(String(scheduled_date))) {
+            targetDate = String(scheduled_date);
+            try {
+                const unavailCheck = await pool.query(
+                    "SELECT 1 FROM provider_unavailability WHERE provider_id = $1 AND date::date = $2::date LIMIT 1",
+                    [providerId, targetDate]
+                );
+                if (unavailCheck.rows.length > 0) {
+                    return res.status(409).json({
+                        message: "Provider is unavailable on the selected date. Please pick another date.",
+                    });
+                }
+            } catch (e) {
+                console.warn("Unavailability check skipped:", e.message);
+            }
+        }
+
+        const targetTime =
+            scheduled_time && /^\d{2}:\d{2}(:\d{2})?$/.test(String(scheduled_time))
+                ? String(scheduled_time).length === 5
+                    ? `${scheduled_time}:00`
+                    : String(scheduled_time)
+                : '00:00:00';
 
         const ins = await pool.query(
             `INSERT INTO bookings
              (service_id, provider_id, customer_id, total_price, status, description, booking_date, scheduled_date, scheduled_time)
-             VALUES ($1,$2,$3,$4,'pending',$5, CURRENT_DATE, CURRENT_DATE, '00:00:00') RETURNING *`,
-            [service_id, providerId, userId, totalPrice, description || "No description provided"]
+             VALUES ($1,$2,$3,$4,'pending',$5, CURRENT_DATE, COALESCE($6::date, CURRENT_DATE), $7) RETURNING *`,
+            [service_id, providerId, userId, totalPrice, description || "No description provided", targetDate, targetTime]
         );
 
         // Get provider's user_id for notification

@@ -1,7 +1,6 @@
 import axios from "axios";
-import toast from "react-hot-toast";
+import { emitToast } from "../context/ToastContext";
 
-// Trigger redeployment with updated root directory settings
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || "https://quickserve-api.onrender.com",
   headers: {
@@ -11,9 +10,37 @@ const api = axios.create({
   timeout: 60000,
 });
 
+// Track cold-start notice so users aren't left staring at a silent spinner on waking hosts
+let slowNoticeTimer = null;
+let slowNoticeShown = false;
+let activeRequests = 0;
+
+function onRequestStart() {
+  activeRequests += 1;
+  if (typeof window !== "undefined" && !slowNoticeTimer && !slowNoticeShown) {
+    slowNoticeTimer = setTimeout(() => {
+      if (activeRequests > 0) {
+        slowNoticeShown = true;
+        emitToast("Waking up the server… this can take a few seconds.", "info", 5000);
+      }
+      slowNoticeTimer = null;
+    }, 4500);
+  }
+}
+
+function onRequestEnd() {
+  activeRequests = Math.max(0, activeRequests - 1);
+  if (activeRequests === 0 && slowNoticeTimer) {
+    clearTimeout(slowNoticeTimer);
+    slowNoticeTimer = null;
+  }
+}
+
 // Request interceptor to add auth token
 api.interceptors.request.use(
   (config) => {
+    onRequestStart();
+
     // Let the browser set multipart boundaries automatically.
     if (typeof FormData !== "undefined" && config.data instanceof FormData) {
       config.headers = config.headers || {};
@@ -33,36 +60,43 @@ api.interceptors.request.use(
     return config;
   },
   (error) => {
+    onRequestEnd();
     return Promise.reject(error);
   }
 );
 
-// Response interceptor for global error handling
+// Response interceptor for single, deduplicated error handling
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    onRequestEnd();
+    return response;
+  },
   (error) => {
-    // Check if error response exists
+    onRequestEnd();
+
+    // Allow callers to suppress the global toast via config.silent = true
+    if (error.config?.silent) {
+      return Promise.reject(error);
+    }
+
     if (error.response) {
       const { data, status } = error.response;
-      
-      // If backend explicitly provided an error message, use it
+      // Don't pop a scary toast for unverified-email redirects handled by login page
+      if (data?.message && String(data.message).includes("EMAIL_NOT_VERIFIED|")) {
+        return Promise.reject(error);
+      }
+
       if (data && data.message) {
-        toast.error(data.message);
-      } 
-      // Handle generic 500 errors
-      else if (status >= 500) {
-        toast.error("Internal Server Error. Please try again later.");
-      } 
-      // Handle generic 4xx errors if no message provided
-      else if (status >= 400) {
-        toast.error("An error occurred. Please check your input.");
+        emitToast(data.message, "error");
+      } else if (status >= 500) {
+        emitToast("Internal server error. Please try again later.", "error");
+      } else if (status >= 400) {
+        emitToast("Request failed. Please check your input.", "error");
       }
     } else if (error.request) {
-      // The request was made but no response was received
-      toast.error("Network error. Please check your connection.");
+      emitToast("Network error. Please check your internet connection.", "error");
     } else {
-      // Something happened in setting up the request that triggered an Error
-      toast.error("An unexpected error occurred.");
+      emitToast("An unexpected error occurred.", "error");
     }
 
     return Promise.reject(error);
@@ -70,4 +104,3 @@ api.interceptors.response.use(
 );
 
 export default api;
-

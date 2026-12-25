@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Eye, CheckCircle, User, ExternalLink, ShieldCheck } from "lucide-react";
+import { Eye, CheckCircle2, User, ExternalLink, ShieldCheck, AlertCircle } from "lucide-react";
 import api from "../../../../src/services/api";
 import DashboardLayout from "../../../../src/components/DashboardLayout";
 import ProtectedRoute from "../../../../src/components/ProtectedRoute";
+import PageHeader from "../../../../src/components/PageHeader";
+import EmptyState from "../../../../src/components/EmptyState";
 import Modal from "../../../../src/components/Modal";
 import Badge from "../../../../src/components/Badge";
 import Button from "../../../../src/components/Button";
@@ -24,8 +26,9 @@ export default function AiApprovedUsers() {
       const res = await api.get("/api/admin/ai-approved-users");
       setUsers(res.data || []);
     } catch (e) {
-      console.error(e);
-      setError(e?.response?.data?.message || e?.message || t("admin_ai_fetch_error_msg"));
+      setError(
+        e?.response?.data?.message || e?.message || t("admin_ai_fetch_error_msg")
+      );
     } finally {
       setLoading(false);
     }
@@ -38,128 +41,145 @@ export default function AiApprovedUsers() {
   return (
     <ProtectedRoute roles={["admin"]}>
       <DashboardLayout>
-        <div className="space-y-8 pb-10">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-3xl font-extrabold text-foreground tracking-tight">{t("admin_ai_title")}</h2>
-              <p className="text-text-muted mt-1">{t("admin_ai_desc")}</p>
-            </div>
-            <div className="flex items-center gap-2 text-sm font-bold text-green-600 bg-green-500/10 px-4 py-2 rounded-xl border border-green-500/20">
-              <ShieldCheck size={16} />
-              {users.length} {t("admin_ai_approvals_count")}
-            </div>
-          </div>
+        <div className="space-y-6">
+          <PageHeader
+            breadcrumbs={[
+              { label: "Admin", href: "/admin" },
+              { label: "AI Approved" },
+            ]}
+            title={t("admin_ai_title")}
+            description={t("admin_ai_desc")}
+            badge={
+              <Badge variant="success" dot>
+                <ShieldCheck size={12} />
+                {users.length} {t("admin_ai_approvals_count")}
+              </Badge>
+            }
+          />
 
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-20 bg-surface border border-border border-dashed rounded-3xl">
-              <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-primary mb-4"></div>
-              <p className="text-text-muted font-medium">{t("admin_ai_fetching")}</p>
+            <div className="py-20 flex flex-col items-center justify-center bg-surface border border-border rounded-2xl gap-3">
+              <div className="w-8 h-8 border-2 border-border border-t-secondary rounded-full animate-spin" />
+              <p className="text-sm text-text-muted">{t("admin_ai_fetching")}</p>
             </div>
           ) : error ? (
-            <div className="text-center py-16 bg-surface border border-border rounded-3xl">
-              <p className="text-lg font-bold text-foreground">{t("admin_ai_fetch_error_title")}</p>
-              <p className="text-text-muted mt-2 max-w-xl mx-auto text-sm">{error}</p>
-              <Button onClick={fetchAiApproved} className="mt-6">
-                {t("admin_retry")}
-              </Button>
-            </div>
+            <EmptyState
+              icon={AlertCircle}
+              title={t("admin_ai_fetch_error_title")}
+              description={error}
+              action={<Button onClick={fetchAiApproved}>{t("admin_retry")}</Button>}
+            />
           ) : users.length === 0 ? (
-            <div className="text-center py-24 bg-surface border border-border rounded-3xl">
-              <CheckCircle className="w-16 h-16 text-green-500/20 mx-auto mb-4" />
-              <p className="text-xl font-bold text-foreground">{t("admin_ai_no_users_title")}</p>
-              <p className="text-text-muted">{t("admin_ai_no_users_desc")}</p>
-            </div>
+            <EmptyState
+              icon={CheckCircle2}
+              title={t("admin_ai_no_users_title")}
+              description={t("admin_ai_no_users_desc")}
+            />
           ) : (
-            <div className="grid grid-cols-1 gap-4">
+            <div className="space-y-3">
               {users.map((u) => (
                 <div
                   key={u.id}
-                  className="bg-surface border border-border rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between shadow-sm hover:shadow-md transition-all group gap-6"
+                  className="bg-surface border border-border rounded-2xl p-5 shadow-[var(--card-shadow)] flex flex-col md:flex-row md:items-center justify-between gap-4"
                 >
-                  <div className="flex items-center space-x-5">
-                    <div className="relative shrink-0">
+                  <div className="flex items-start gap-4 min-w-0">
+                    <div className="w-12 h-12 rounded-xl bg-primary-soft border border-border overflow-hidden flex items-center justify-center text-primary shrink-0">
                       {u.profile_image_url ? (
-                        <img
-                          src={u.profile_image_url}
-                          alt={u.name}
-                          className="w-16 h-16 rounded-2xl object-cover border-2 border-border group-hover:border-primary/50 transition-colors shadow-sm"
-                        />
+                        <img src={u.profile_image_url} alt={u.name} className="w-full h-full object-cover" />
                       ) : (
-                        <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary border-2 border-border">
-                          <User size={32} />
-                        </div>
+                        <User size={22} />
                       )}
-                      <div className="absolute -top-1 -right-1 w-5 h-5 bg-green-600 border-2 border-surface rounded-full flex items-center justify-center">
-                        <ShieldCheck size={10} className="text-white" />
-                      </div>
                     </div>
-                    <div>
-                      <p className="font-black text-xl text-foreground group-hover:text-primary transition-colors leading-tight">{u.name}</p>
-                      <p className="text-sm text-text-muted font-bold truncate max-w-[250px]">{u.email}</p>
-                      <div className="mt-2 flex items-center gap-2 text-xs">
-                        <Badge variant="success" className="capitalize">AI: matched</Badge>
-                        <Badge variant={u.role === 'provider' ? 'info' : 'warning'} className="capitalize">{u.role}</Badge>
-                        {u.ai_verification_score !== null && u.ai_verification_score !== undefined && (
-                          <Badge variant="default">{Number(u.ai_verification_score).toFixed(2)}%</Badge>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-bold font-heading text-base text-foreground">
+                          {u.name}
+                        </h3>
+                        <Badge variant="success">AI: matched</Badge>
+                        <Badge variant="info" className="capitalize">
+                          {u.role}
+                        </Badge>
+                        {u.ai_verification_score != null && (
+                          <Badge variant="default">
+                            {Number(u.ai_verification_score).toFixed(2)}%
+                          </Badge>
                         )}
                       </div>
+                      <p className="text-xs text-text-muted truncate">{u.email}</p>
                       {u.ai_verification_message && (
-                        <p className="text-xs text-text-muted mt-2 max-w-[520px]">{u.ai_verification_message}</p>
+                        <p className="text-xs text-text-secondary max-w-xl">
+                          {u.ai_verification_message}
+                        </p>
                       )}
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-3 w-full md:w-auto">
-                    <Button
-                      onClick={() => setReviewing(u)}
-                      variant="secondary"
-                      className="flex-1 md:flex-none flex items-center justify-center gap-2 whitespace-nowrap"
-                    >
-                      <Eye size={16} />
-                      {t("admin_ai_review_btn")}
-                    </Button>
-                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setReviewing(u)}
+                    className="shrink-0"
+                  >
+                    <Eye size={15} /> {t("admin_ai_review_btn")}
+                  </Button>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        <Modal isOpen={!!reviewing} onClose={() => setReviewing(null)} title={t("admin_ai_modal_title")}>
+        <Modal
+          isOpen={!!reviewing}
+          onClose={() => setReviewing(null)}
+          size="lg"
+          title={t("admin_ai_modal_title")}
+        >
           {reviewing && (
-            <div className="space-y-6">
-              <div className="rounded-2xl border border-border bg-background p-4">
-                <p className="text-sm font-bold text-foreground mb-1">{t("admin_users_ai_result")}</p>
-                <p className="text-xs text-text-muted capitalize">
-                  {t("admin_users_ai_status")} {reviewing.ai_verification_status || "matched"}
-                  {reviewing.ai_verification_score !== null && reviewing.ai_verification_score !== undefined
+            <div className="space-y-5">
+              <div className="rounded-xl border border-border bg-surface-subtle p-4 space-y-1">
+                <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                  {t("admin_users_ai_result")}
+                </p>
+                <p className="text-sm font-semibold text-foreground capitalize">
+                  {reviewing.ai_verification_status || "matched"}
+                  {reviewing.ai_verification_score != null
                     ? ` (${Number(reviewing.ai_verification_score).toFixed(2)}%)`
                     : ""}
                 </p>
-                <p className="text-xs text-text-muted mt-1">
+                <p className="text-xs text-text-muted">
                   {reviewing.ai_verification_message || t("admin_users_ai_no_msg")}
                 </p>
               </div>
 
               <div className="space-y-2">
-                <p className="text-sm font-bold text-foreground">{t("admin_users_national_id")}</p>
-                <div className={`grid gap-4 ${reviewing.national_id_url && reviewing.national_id_url.split(',').length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                  {t("admin_users_national_id")}
+                </p>
+                <div
+                  className={`grid gap-3 ${
+                    reviewing.national_id_url?.split(",").length > 1
+                      ? "grid-cols-2"
+                      : "grid-cols-1"
+                  }`}
+                >
                   {reviewing.national_id_url ? (
-                    reviewing.national_id_url.split(',').map((url, idx) => (
-                      <div key={idx} className="relative group overflow-hidden rounded-2xl border border-border aspect-[4/3] bg-background flex items-center justify-center">
-                        <img src={url} className="w-full h-full object-contain" />
+                    reviewing.national_id_url.split(",").map((url, idx) => (
+                      <div
+                        key={idx}
+                        className="relative group overflow-hidden rounded-xl border border-border aspect-[4/3] bg-background"
+                      >
+                        <img src={url} alt={`ID ${idx + 1}`} className="w-full h-full object-contain" />
                         <a
                           href={url}
                           target="_blank"
                           rel="noreferrer"
-                          className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-2 font-bold"
+                          className="absolute inset-0 bg-slate-950/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-2 text-xs font-semibold"
                         >
-                          <ExternalLink size={20} /> {t("admin_users_view_full")}
+                          <ExternalLink size={16} /> View Full Size
                         </a>
                       </div>
                     ))
                   ) : (
-                    <div className="rounded-2xl border border-border aspect-[4/3] bg-background flex items-center justify-center text-text-muted">
+                    <div className="rounded-xl border border-dashed border-border py-10 text-center text-xs text-text-muted">
                       {t("admin_ai_missing")}
                     </div>
                   )}
@@ -167,29 +187,33 @@ export default function AiApprovedUsers() {
               </div>
 
               <div className="space-y-2">
-                <p className="text-sm font-bold text-foreground">{t("admin_users_selfie")}</p>
-                <div className="relative group overflow-hidden rounded-2xl border border-border aspect-video bg-background flex items-center justify-center">
+                <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                  {t("admin_users_selfie")}
+                </p>
+                <div className="relative group overflow-hidden rounded-xl border border-border aspect-video bg-background flex items-center justify-center">
                   {reviewing.verification_selfie_url ? (
                     <>
-                      <img src={reviewing.verification_selfie_url} className="w-full h-full object-contain" />
+                      <img
+                        src={reviewing.verification_selfie_url}
+                        alt="Selfie"
+                        className="w-full h-full object-contain"
+                      />
                       <a
                         href={reviewing.verification_selfie_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-2 font-bold"
+                        className="absolute inset-0 bg-slate-950/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-2 text-xs font-semibold"
                       >
-                        <ExternalLink size={20} /> {t("admin_users_view_full")}
+                        <ExternalLink size={16} /> View Full Size
                       </a>
                     </>
                   ) : (
-                    <div className="text-text-muted">{t("admin_ai_missing")}</div>
+                    <span className="text-xs text-text-muted">{t("admin_ai_missing")}</span>
                   )}
                 </div>
               </div>
 
-              <div className="text-xs text-text-muted">
-                {t("admin_ai_note")}
-              </div>
+              <p className="text-xs text-text-muted">{t("admin_ai_note")}</p>
             </div>
           )}
         </Modal>
@@ -197,4 +221,3 @@ export default function AiApprovedUsers() {
     </ProtectedRoute>
   );
 }
-

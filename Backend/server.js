@@ -28,18 +28,51 @@ const customerRoutes = require('./src/routes/customerRoutes');
 const protect = require('./src/middlewares/authMiddleware');
 const authorizeRoles = require('./src/middlewares/roleMiddleware');
 const globalErrorHandler = require('./src/middlewares/errorMiddleware');
+const { securityHeaders, createRateLimiter } = require('./src/middlewares/securityMiddleware');
 const AppError = require('./src/utils/AppError');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Trust proxy headers when hosted behind Render/Vercel
+app.set('trust proxy', 1);
+
+// Allowed CORS origins
+const defaultOrigins = [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'https://quickservehbm.vercel.app',
+];
+const envOrigins = (process.env.FRONTEND_URL || '')
+    .split(',')
+    .map(o => o.trim())
+    .filter(Boolean);
+const allowedOrigins = new Set([...defaultOrigins, ...envOrigins]);
+
 // Middleware
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(securityHeaders);
+app.use(cors({
+    origin: (origin, callback) => {
+        // Allow server-to-server, mobile, curl, and whitelisted browser origins
+        if (!origin || allowedOrigins.has(origin) || /^http:\/\/localhost:\d+$/.test(origin)) {
+            return callback(null, true);
+        }
+        return callback(new Error(`Origin ${origin} not allowed by CORS`));
+    },
+    credentials: true,
+}));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+
+// Rate limiter for auth endpoints (login, register, OTP, password reset)
+const authLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 40,
+    message: 'Too many authentication attempts. Please try again in 15 minutes.',
+});
 
 // Routes
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/providers', providerRoutes);
 app.use('/api/services', serviceRoutes);

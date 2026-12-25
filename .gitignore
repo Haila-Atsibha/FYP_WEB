@@ -1,31 +1,30 @@
-<<<<<<< HEAD
-# dependencies
-node_modules/
-Backend/node_modules/
-
-# logs
-*.log
-
-# environment files
-.env
-.env.local
-
-# generated outputs
-output_*.txt
-=======
 # Dependencies
 node_modules/
+Backend/node_modules/
+frontend/node_modules/
 .venv/
 venv/
 __pycache__/
 *.pyc
+
+# Next.js build output
+.next/
+frontend/.next/
+out/
 
 # Environment files
 .env
 .env.*
 !.env.example
 
+# Logs & local debug artifacts
+*.log
+db_dump.json
+schema_output.json
+users_debug.txt
+users_schema_output.txt
+output_*.txt
+
 # OS generated files
 .DS_Store
 Thumbs.db
->>>>>>> df6cc57d5a91ae4f3b2ba258ca727f70c36cd422
