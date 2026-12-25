@@ -9,6 +9,7 @@ import {
   UserPlus,
   UploadCloud,
   Camera,
+  SwitchCamera,
   ShieldCheck,
   AlertCircle,
   Sparkles,
@@ -53,6 +54,8 @@ export default function RegisterPage() {
   const [activeCamera, setActiveCamera] = useState(null);
   const [selfieCamReady, setSelfieCamReady] = useState(false);
   const [idCamReady, setIdCamReady] = useState(false);
+  const [selfieFacingMode, setSelfieFacingMode] = useState("user");
+  const [idFacingMode, setIdFacingMode] = useState("environment");
 
   const videoRef = useRef();
   const streamRef = useRef(null);
@@ -115,18 +118,55 @@ export default function RegisterPage() {
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, [nationalId]);
 
+  useEffect(() => {
+    if (activeCamera === "id" && idCamReady && idVideoRef.current && idStreamRef.current) {
+      idVideoRef.current.srcObject = idStreamRef.current;
+    }
+  }, [activeCamera, idCamReady]);
+
+  const stopStream = (ref) => {
+    if (ref.current) {
+      ref.current.getTracks().forEach((tr) => tr.stop());
+      ref.current = null;
+    }
+  };
+
   const stopAllCameras = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((tr) => tr.stop());
-      streamRef.current = null;
-    }
-    if (idStreamRef.current) {
-      idStreamRef.current.getTracks().forEach((tr) => tr.stop());
-      idStreamRef.current = null;
-    }
+    stopStream(streamRef);
+    stopStream(idStreamRef);
     setSelfieCamReady(false);
     setIdCamReady(false);
     setActiveCamera(null);
+  };
+
+  const getCameraErrorMessage = (e) => {
+    const n = e?.name;
+    if (n === "NotAllowedError" || n === "PermissionDeniedError") {
+      return t("auth_camera_permission_denied");
+    }
+    if (n === "NotFoundError" || n === "DevicesNotFoundError") {
+      return t("auth_camera_not_found");
+    }
+    if (n === "NotReadableError" || n === "TrackStartError") {
+      return t("auth_camera_in_use");
+    }
+    if (n === "SecurityError") {
+      return t("auth_camera_security_error");
+    }
+    return t("auth_camera_start_failed");
+  };
+
+  const openCameraStream = async (facingMode) => {
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facingMode } },
+      });
+    } catch (err) {
+      if (err?.name === "OverconstrainedError" || err?.name === "NotFoundError") {
+        return await navigator.mediaDevices.getUserMedia({ video: true });
+      }
+      throw err;
+    }
   };
 
   const handleCatToggle = (id) => {
@@ -135,47 +175,60 @@ export default function RegisterPage() {
     );
   };
 
-  const startCamera = async () => {
+  const startCamera = async (mode = selfieFacingMode) => {
     setCameraError(null);
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
         setCameraError(t("auth_camera_not_supported"));
         return;
       }
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      stopStream(idStreamRef);
+      setIdCamReady(false);
+      setActiveCamera(null);
+      stopStream(streamRef);
+      setSelfieCamReady(false);
+
+      const stream = await openCameraStream(mode);
       streamRef.current = stream;
+      setSelfieFacingMode(mode);
       setSelfieCamReady(true);
       if (videoRef.current) videoRef.current.srcObject = stream;
     } catch (e) {
-      const n = e?.name;
-      if (n === "NotAllowedError" || n === "PermissionDeniedError") {
-        setCameraError(t("auth_camera_permission_denied"));
-      } else if (n === "NotFoundError" || n === "DevicesNotFoundError") {
-        setCameraError(t("auth_camera_not_found"));
-      } else if (n === "NotReadableError" || n === "TrackStartError") {
-        setCameraError(t("auth_camera_in_use"));
-      } else if (n === "SecurityError") {
-        setCameraError(t("auth_camera_security_error"));
-      } else {
-        setCameraError(t("auth_camera_start_failed"));
-      }
+      setCameraError(getCameraErrorMessage(e));
     }
   };
 
-  const startIdCamera = async () => {
+  const toggleSelfieCamera = () => {
+    const nextMode = selfieFacingMode === "user" ? "environment" : "user";
+    startCamera(nextMode);
+  };
+
+  const startIdCamera = async (mode = idFacingMode) => {
     setCameraError(null);
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
         setCameraError(t("auth_camera_not_supported"));
         return;
       }
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      stopStream(streamRef);
+      setSelfieCamReady(false);
+      stopStream(idStreamRef);
+      setIdCamReady(false);
+
+      const stream = await openCameraStream(mode);
       idStreamRef.current = stream;
+      setIdFacingMode(mode);
+      setActiveCamera("id");
       setIdCamReady(true);
       if (idVideoRef.current) idVideoRef.current.srcObject = stream;
-    } catch {
-      setCameraError("Failed to start ID camera.");
+    } catch (e) {
+      setCameraError(getCameraErrorMessage(e));
     }
+  };
+
+  const toggleIdCamera = () => {
+    const nextMode = idFacingMode === "environment" ? "user" : "environment";
+    startIdCamera(nextMode);
   };
 
   const capturePhoto = () => {
@@ -640,12 +693,49 @@ export default function RegisterPage() {
                       {activeCamera === "id" && (
                         <div className="bg-surface-subtle rounded-xl p-3 border border-border space-y-2">
                           <div className="relative rounded-lg overflow-hidden bg-slate-900 aspect-video flex items-center justify-center">
-                            <video ref={idVideoRef} className="w-full h-full object-cover absolute inset-0" autoPlay playsInline muted />
+                            <video
+                              ref={idVideoRef}
+                              className={`w-full h-full object-cover absolute inset-0 ${
+                                idFacingMode === "user" ? "scale-x-[-1]" : ""
+                              }`}
+                              autoPlay
+                              playsInline
+                              muted
+                            />
                             {!idCamReady && <Camera className="w-8 h-8 text-white/30" />}
+                            {idCamReady && (
+                              <button
+                                type="button"
+                                onClick={toggleIdCamera}
+                                className="absolute top-2 right-2 z-10 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/65 hover:bg-slate-950/85 text-white text-xs font-medium backdrop-blur-sm border border-white/15 transition-colors cursor-pointer"
+                                title={t("auth_switch_camera")}
+                                aria-label={t("auth_switch_camera")}
+                              >
+                                <SwitchCamera size={14} />
+                                <span>
+                                  {idFacingMode === "environment"
+                                    ? t("auth_back_camera")
+                                    : t("auth_front_camera")}
+                                </span>
+                              </button>
+                            )}
                           </div>
-                          <Button type="button" size="sm" onClick={captureIdPhoto} disabled={!idCamReady} className="w-full">
-                            Capture ID ({nationalId.length}/2)
-                          </Button>
+                          <div className="flex gap-2">
+                            <Button type="button" size="sm" onClick={captureIdPhoto} disabled={!idCamReady} className="flex-1">
+                              Capture ID ({nationalId.length}/2)
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={toggleIdCamera}
+                              disabled={!idCamReady}
+                              title={t("auth_switch_camera")}
+                              aria-label={t("auth_switch_camera")}
+                            >
+                              <SwitchCamera size={14} />
+                            </Button>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -673,12 +763,24 @@ export default function RegisterPage() {
                       <div className="flex gap-2">
                         {!selfiePreviewUrl ? (
                           <>
-                            <Button type="button" variant="outline" size="sm" className="flex-1" onClick={startCamera}>
+                            <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => startCamera()}>
                               <Camera size={14} /> {t("auth_start_camera")}
                             </Button>
                             <Button type="button" size="sm" className="flex-1" onClick={capturePhoto} disabled={!selfieCamReady}>
                               {t("auth_capture_photo")}
                             </Button>
+                            {selfieCamReady && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={toggleSelfieCamera}
+                                title={t("auth_switch_camera")}
+                                aria-label={t("auth_switch_camera")}
+                              >
+                                <SwitchCamera size={14} />
+                              </Button>
+                            )}
                           </>
                         ) : (
                           <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => { setSelfie(null); setSelfiePreviewUrl(null); startCamera(); }}>
@@ -692,8 +794,32 @@ export default function RegisterPage() {
                           <img src={selfiePreviewUrl} alt="Selfie Preview" className="w-full h-full object-cover absolute inset-0" />
                         ) : (
                           <>
-                            <video ref={videoRef} className="w-full h-full object-cover absolute inset-0" autoPlay playsInline muted />
+                            <video
+                              ref={videoRef}
+                              className={`w-full h-full object-cover absolute inset-0 ${
+                                selfieFacingMode === "user" ? "scale-x-[-1]" : ""
+                              }`}
+                              autoPlay
+                              playsInline
+                              muted
+                            />
                             {!selfieCamReady && <Camera className="w-9 h-9 text-white/25" />}
+                            {selfieCamReady && (
+                              <button
+                                type="button"
+                                onClick={toggleSelfieCamera}
+                                className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/65 hover:bg-slate-950/85 text-white text-xs font-medium backdrop-blur-sm border border-white/15 transition-colors cursor-pointer"
+                                title={t("auth_switch_camera")}
+                                aria-label={t("auth_switch_camera")}
+                              >
+                                <SwitchCamera size={14} />
+                                <span>
+                                  {selfieFacingMode === "environment"
+                                    ? t("auth_back_camera")
+                                    : t("auth_front_camera")}
+                                </span>
+                              </button>
+                            )}
                           </>
                         )}
                       </div>

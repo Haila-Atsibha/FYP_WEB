@@ -22,8 +22,13 @@ export default function Navbar() {
     if (!mobileOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKeyDown);
     };
   }, [mobileOpen]);
 
@@ -40,7 +45,8 @@ export default function Navbar() {
   const isServicesActive = pathname === "/services" || pathname?.startsWith("/services/");
 
   return (
-    <header className="sticky top-0 z-50 bg-surface/95 backdrop-blur-md border-b border-border">
+    <>
+      <header className="sticky top-0 z-50 bg-surface/95 backdrop-blur-md border-b border-border">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex justify-between items-center gap-4">
         <div className="flex items-center gap-8 min-w-0">
           <Link href="/" className="flex items-center gap-2.5 group shrink-0">
@@ -150,15 +156,16 @@ export default function Navbar() {
           <Menu size={20} />
         </button>
       </div>
+    </header>
 
-      <AnimatePresence>
-        {mobileOpen && (
-          <div
-            className="md:hidden fixed inset-0 z-50"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Navigation menu"
-          >
+    <AnimatePresence>
+      {mobileOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-[100]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
             <motion.button
               type="button"
               initial={{ opacity: 0 }}
@@ -269,6 +276,6 @@ export default function Navbar() {
           </div>
         )}
       </AnimatePresence>
-    </header>
+    </>
   );
 }

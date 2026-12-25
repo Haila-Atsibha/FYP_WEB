@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useContext } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   Search,
@@ -116,13 +117,15 @@ export default function CommandPalette() {
         </kbd>
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Quick navigation"
-        >
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-start justify-center pt-[12vh] p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Quick navigation"
+          >
           <div
             className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]"
             onClick={() => setOpen(false)}
@@ -183,8 +186,9 @@ export default function CommandPalette() {
               )}
             </div>
           </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </>
   );
 }
