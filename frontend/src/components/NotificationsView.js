@@ -18,7 +18,10 @@ import Badge from "./Badge";
 import Button from "./Button";
 import EmptyState from "./EmptyState";
 import Skeleton from "./Skeleton";
-import api from "../services/api";
+import api, {
+  NOTIFICATIONS_UPDATED_EVENT,
+  emitNotificationsUpdated,
+} from "../services/api";
 
 export default function NotificationsView({ homeHref = "/customer" }) {
   const { t } = useTranslation();
@@ -45,23 +48,44 @@ export default function NotificationsView({ homeHref = "/customer" }) {
     }
   }, [user, authLoading]);
 
+  useEffect(() => {
+    const handleUpdated = (e) => {
+      const detail = e?.detail || {};
+      if (detail.action === "mark-all") {
+        setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      } else if (detail.action === "mark-one" && detail.id !== undefined) {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === detail.id ? { ...n, is_read: true } : n))
+        );
+      }
+    };
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdated);
+    return () => {
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdated);
+    };
+  }, []);
+
   const handleMarkAsRead = async (id) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+    );
+    emitNotificationsUpdated({ action: "mark-one", id });
     try {
       await api.put(`/api/notifications/${id}/read`, {}, { silent: true });
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
-      );
     } catch (err) {
       console.error("Error marking as read:", err);
+      fetchNotifications();
     }
   };
 
   const handleMarkAllRead = async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    emitNotificationsUpdated({ action: "mark-all" });
     try {
       await api.put("/api/notifications/read-all", {}, { silent: true });
-      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
     } catch (err) {
       console.error("Error marking all as read:", err);
+      fetchNotifications();
     }
   };
 

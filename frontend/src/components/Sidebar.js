@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
 import { useTranslation } from "../hooks/useTranslation";
-import api from "../services/api";
+import api, { NOTIFICATIONS_UPDATED_EVENT } from "../services/api";
 
 const menuByRole = {
   customer: [
@@ -101,10 +101,26 @@ export default function Sidebar({ role, isMobile = false, onClose }) {
       const handleVisibility = () => {
         if (!document.hidden) fetchStats();
       };
+      const handleNotificationsUpdated = (e) => {
+        const detail = e?.detail || {};
+        if (detail.action === "mark-all") {
+          setStats({
+            bookings: 0,
+            messages: 0,
+            reviews: 0,
+            verification: 0,
+            notifications: 0,
+          });
+        } else if (detail.action === "sync") {
+          fetchStats();
+        }
+      };
       document.addEventListener("visibilitychange", handleVisibility);
+      window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleNotificationsUpdated);
       return () => {
         clearInterval(interval);
         document.removeEventListener("visibilitychange", handleVisibility);
+        window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleNotificationsUpdated);
       };
     }
   }, [user]);

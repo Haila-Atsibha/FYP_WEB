@@ -4,32 +4,38 @@ import { useState, useEffect, useRef, useContext } from "react";
 import Link from "next/link";
 import { Bell, CheckCheck, Calendar, MessageSquare, AlertCircle, Clock } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
-import api from "../services/api";
+import api, {
+  NOTIFICATIONS_UPDATED_EVENT,
+  emitNotificationsUpdated,
+} from "../services/api";
 
 export default function NotificationBell() {
   const { user } = useContext(AuthContext);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
-  const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(false);
   const containerRef = useRef(null);
+  const fetchSeqRef = useRef(0);
+
+  const unread = items.filter((n) => !n.is_read).length;
 
   const fetchNotifications = async (showLoader = false) => {
     if (!user) return;
+    const seq = ++fetchSeqRef.current;
     if (showLoader) setLoading(true);
     try {
       const res = await api.get("/api/notifications", { silent: true });
+      if (seq !== fetchSeqRef.current) return;
       const list = Array.isArray(res.data) ? res.data : [];
       setItems(list);
-      setUnread(list.filter((n) => !n.is_read).length);
     } catch {
       // keep silent in background header widget
     } finally {
-      if (showLoader) setLoading(false);
+      if (showLoader && seq === fetchSeqRef.current) setLoading(false);
     }
   };
 
-  // Visibility-aware polling (pauses when tab is hidden)
+  // Visibility-aware polling + instant cross-component sync
   useEffect(() => {
     if (!user) return;
     fetchNotifications(false);
@@ -43,11 +49,29 @@ export default function NotificationBell() {
     const handleVisibility = () => {
       if (!document.hidden) fetchNotifications(false);
     };
+
+    const handleUpdated = (e) => {
+      const detail = e?.detail || {};
+      if (detail.action === "mark-all") {
+        fetchSeqRef.current += 1;
+        setItems((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      } else if (detail.action === "mark-one" && detail.id !== undefined) {
+        fetchSeqRef.current += 1;
+        setItems((prev) =>
+          prev.map((n) => (n.id === detail.id ? { ...n, is_read: true } : n))
+        );
+      } else {
+        fetchNotifications(false);
+      }
+    };
+
     document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdated);
 
     return () => {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdated);
     };
   }, [user]);
 
@@ -69,19 +93,27 @@ export default function NotificationBell() {
   };
 
   const handleMarkAllRead = async () => {
+    fetchSeqRef.current += 1;
+    setItems((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    emitNotificationsUpdated({ action: "mark-all" });
     try {
       await api.put("/api/notifications/read-all", {}, { silent: true });
-      setItems((prev) => prev.map((n) => ({ ...n, is_read: true })));
-      setUnread(0);
-    } catch {}
+    } catch {
+      fetchNotifications(false);
+    }
   };
 
   const handleMarkRead = async (id) => {
+    fetchSeqRef.current += 1;
+    setItems((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+    );
+    emitNotificationsUpdated({ action: "mark-one", id });
     try {
       await api.put(`/api/notifications/${id}/read`, {}, { silent: true });
-      setItems((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
-      setUnread((prev) => Math.max(0, prev - 1));
-    } catch {}
+    } catch {
+      fetchNotifications(false);
+    }
   };
 
   const getIcon = (type) => {

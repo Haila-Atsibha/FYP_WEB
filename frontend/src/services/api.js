@@ -65,10 +65,28 @@ api.interceptors.request.use(
   }
 );
 
+export const NOTIFICATIONS_UPDATED_EVENT = "qs:notifications-updated";
+
+export function emitNotificationsUpdated(detail = { action: "sync" }) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(NOTIFICATIONS_UPDATED_EVENT, { detail }));
+  }
+}
+
 // Response interceptor for single, deduplicated error handling
 api.interceptors.response.use(
   (response) => {
     onRequestEnd();
+    const method = response.config?.method?.toLowerCase();
+    const url = String(response.config?.url || "");
+    if (
+      method === "put" &&
+      (url.includes("/api/notifications/read-all") ||
+        url.includes("/api/notifications/mark-type") ||
+        /\/api\/notifications\/[^/]+\/read/.test(url))
+    ) {
+      emitNotificationsUpdated({ action: "sync", url });
+    }
     return response;
   },
   (error) => {
