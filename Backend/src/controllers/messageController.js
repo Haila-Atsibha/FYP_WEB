@@ -1,6 +1,42 @@
 const pool = require('../db');
 const { uploadFile } = require('../utils/supabaseHelper');
 
+// Ephemeral in-memory typing state: bookingId -> Map<userId, { name, expiresAt }>
+const TYPING_TTL_MS = 6000;
+const typingMap = new Map();
+
+function setTypingEntry(bookingId, userId, name, isTyping) {
+    const key = String(bookingId);
+    if (!typingMap.has(key)) {
+        if (!isTyping) return;
+        typingMap.set(key, new Map());
+    }
+    const users = typingMap.get(key);
+    if (isTyping) {
+        users.set(String(userId), { name: name || 'Someone', expiresAt: Date.now() + TYPING_TTL_MS });
+    } else {
+        users.delete(String(userId));
+        if (users.size === 0) typingMap.delete(key);
+    }
+}
+
+function getActiveTypers(bookingId, excludeUserId) {
+    const key = String(bookingId);
+    const users = typingMap.get(key);
+    if (!users) return [];
+    const now = Date.now();
+    const active = [];
+    for (const [uid, entry] of users.entries()) {
+        if (entry.expiresAt <= now) {
+            users.delete(uid);
+        } else if (uid !== String(excludeUserId)) {
+            active.push({ user_id: uid, name: entry.name });
+        }
+    }
+    if (users.size === 0) typingMap.delete(key);
+    return active;
+}
+
 function parseLegacyOrJsonMessage(raw) {
     if (raw === null || raw === undefined) return null;
     if (typeof raw !== 'string') return null;
@@ -132,9 +168,12 @@ exports.sendMessage = async (req, res) => {
         const insert = await pool.query(
             `INSERT INTO messages
              (booking_id, sender_id, message)
-             VALUES ($1,$2,$3) RETURNING id, booking_id, sender_id, message AS content, created_at`,
+             VALUES ($1,$2,$3) RETURNING id, booking_id, sender_id, message AS content, is_read, created_at`,
             [booking_id, userId, JSON.stringify(payload)]
         );
+
+        // Sender finished typing this message
+        setTypingEntry(booking_id, userId, null, false);
 
         // Notify receiver
         const receiverId = isCustomer ? booking.provider_user_id : booking.customer_id;
@@ -158,6 +197,7 @@ exports.sendMessage = async (req, res) => {
             message: "Message sent",
             messageObj: {
                 ...inserted,
+                is_read: Boolean(inserted.is_read),
                 content: parsedContent.text || "",
                 message_type: parsedContent.type || "text",
                 media_url: parsedContent.media_url || null,
@@ -188,6 +228,8 @@ exports.getConversations = async (req, res) => {
                     u.id AS partner_id,
                     m.message AS last_message,
                     m.created_at AS last_message_time,
+                    m.sender_id AS last_message_sender_id,
+                    m.is_read AS last_message_is_read,
                     (SELECT COUNT(*) FROM messages m2 WHERE m2.booking_id = b.id AND m2.sender_id != $1 AND m2.is_read = false) AS unread_count
                 FROM bookings b
                 JOIN services s ON b.service_id = s.id
@@ -207,6 +249,8 @@ exports.getConversations = async (req, res) => {
                     u.id AS partner_id,
                     m.message AS last_message,
                     m.created_at AS last_message_time,
+                    m.sender_id AS last_message_sender_id,
+                    m.is_read AS last_message_is_read,
                     (SELECT COUNT(*) FROM messages m2 WHERE m2.booking_id = b.id AND m2.sender_id != $1 AND m2.is_read = false) AS unread_count
                 FROM bookings b
                 JOIN services s ON b.service_id = s.id
@@ -285,7 +329,7 @@ exports.getMessagesByBooking = async (req, res) => {
         }
 
         const messagesRes = await pool.query(
-            `SELECT m.id, m.booking_id, m.sender_id, m.message AS content, m.created_at, u.name AS sender_name
+            `SELECT m.id, m.booking_id, m.sender_id, m.message AS content, m.is_read, m.created_at, u.name AS sender_name
              FROM messages m
              LEFT JOIN users u ON m.sender_id = u.id
              WHERE m.booking_id = $1
@@ -328,6 +372,21 @@ exports.markMessagesAsRead = async (req, res) => {
             return res.status(400).json({ message: "booking_id is required" });
         }
 
+        const bookingRes = await pool.query(
+            `SELECT b.customer_id, pp.user_id AS provider_user_id
+             FROM bookings b
+             JOIN provider_profiles pp ON b.provider_id = pp.id
+             WHERE b.id = $1`,
+            [booking_id]
+        );
+        if (bookingRes.rows.length === 0) {
+            return res.status(404).json({ message: "Booking not found" });
+        }
+        const booking = bookingRes.rows[0];
+        if (booking.customer_id !== userId && booking.provider_user_id !== userId) {
+            return res.status(403).json({ message: "Forbidden" });
+        }
+
         await pool.query(
             `UPDATE messages SET is_read = true WHERE booking_id = $1 AND sender_id != $2 AND is_read = false`,
             [booking_id, userId]
@@ -336,6 +395,74 @@ exports.markMessagesAsRead = async (req, res) => {
         res.json({ message: "Marked as read" });
     } catch (error) {
         console.error("markMessagesAsRead Error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
+    }
+};
+
+exports.setTypingStatus = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { booking_id } = req.params;
+        const { isTyping } = req.body || {};
+
+        if (!booking_id) {
+            return res.status(400).json({ message: "booking_id is required" });
+        }
+
+        const bookingRes = await pool.query(
+            `SELECT b.customer_id, b.status, pp.user_id AS provider_user_id
+             FROM bookings b
+             JOIN provider_profiles pp ON b.provider_id = pp.id
+             WHERE b.id = $1`,
+            [booking_id]
+        );
+        if (bookingRes.rows.length === 0) {
+            return res.status(404).json({ message: "Booking not found" });
+        }
+        const booking = bookingRes.rows[0];
+        if (booking.customer_id !== userId && booking.provider_user_id !== userId) {
+            return res.status(403).json({ message: "Forbidden" });
+        }
+        if (booking.status !== 'accepted' && booking.status !== 'completed') {
+            return res.json({ ok: true });
+        }
+
+        setTypingEntry(booking_id, userId, req.user.name, Boolean(isTyping));
+        res.json({ ok: true });
+    } catch (error) {
+        console.error("setTypingStatus Error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
+    }
+};
+
+exports.getTypingStatus = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { booking_id } = req.params;
+
+        if (!booking_id) {
+            return res.status(400).json({ message: "booking_id is required" });
+        }
+
+        const bookingRes = await pool.query(
+            `SELECT b.customer_id, pp.user_id AS provider_user_id
+             FROM bookings b
+             JOIN provider_profiles pp ON b.provider_id = pp.id
+             WHERE b.id = $1`,
+            [booking_id]
+        );
+        if (bookingRes.rows.length === 0) {
+            return res.status(404).json({ message: "Booking not found" });
+        }
+        const booking = bookingRes.rows[0];
+        if (booking.customer_id !== userId && booking.provider_user_id !== userId) {
+            return res.status(403).json({ message: "Forbidden" });
+        }
+
+        const typingUsers = getActiveTypers(booking_id, userId);
+        res.json({ isTyping: typingUsers.length > 0, typingUsers });
+    } catch (error) {
+        console.error("getTypingStatus Error:", error);
         res.status(500).json({ message: "Server error", error: error.message });
     }
 };

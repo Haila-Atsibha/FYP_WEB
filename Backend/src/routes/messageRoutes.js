@@ -8,7 +8,9 @@ const {
     sendMessage,
     getMessagesByBooking,
     getConversations,
-    markMessagesAsRead
+    markMessagesAsRead,
+    setTypingStatus,
+    getTypingStatus
 } = require('../controllers/messageController');
 
 // All message routes require authentication
@@ -25,5 +27,9 @@ router.post('/', upload.single('media'), sendMessage);
 
 // Mark as read
 router.put('/booking/:booking_id/read', markMessagesAsRead);
+
+// Typing indicator (ephemeral)
+router.post('/booking/:booking_id/typing', setTypingStatus);
+router.get('/booking/:booking_id/typing', getTypingStatus);
 
 module.exports = router;

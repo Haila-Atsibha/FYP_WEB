@@ -15,6 +15,8 @@ import {
   Loader2,
   Maximize2,
   Info,
+  Check,
+  CheckCheck,
 } from "lucide-react";
 import Button from "./Button";
 import Modal from "./Modal";
@@ -184,6 +186,8 @@ export default function ChatThreadView({
   isSendingLocation = false,
   onSendMessage,
   onRequestCurrentLocation,
+  onTyping,
+  partnerTyping = false,
   sharedLocationLabel = "Shared location",
 }) {
   const scrollRef = useRef(null);
@@ -260,13 +264,22 @@ export default function ChatThreadView({
       el.scrollTop = el.scrollHeight;
       isNearBottomRef.current = true;
       setShowScrollDown(false);
-    } else if (countIncreased && (isNearBottomRef.current || lastFromMe)) {
+    } else if ((countIncreased && (isNearBottomRef.current || lastFromMe)) || (partnerTyping && isNearBottomRef.current)) {
       el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     }
 
     lastThreadKeyRef.current = threadKey;
     lastMsgCountRef.current = messages.length;
-  }, [messages, loading, threadKey, currentUserId]);
+  }, [messages, loading, threadKey, currentUserId, partnerTyping]);
+
+  const lastMyMessageId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (currentUserId && messages[i]?.sender_id === currentUserId) {
+        return messages[i].id;
+      }
+    }
+    return null;
+  }, [messages, currentUserId]);
 
   const groupedItems = useMemo(() => {
     const items = [];
@@ -534,16 +547,70 @@ export default function ChatThreadView({
                             )}
                           </div>
 
-                          {isLastInGroup && timeStr && (
-                            <span className="text-[10px] text-text-muted mt-1 px-1 tabular-nums">
-                              {timeStr}
-                            </span>
+                          {isLastInGroup && (timeStr || isMe) && (
+                            <div
+                              className={`flex items-center gap-1 mt-1 px-1 text-[10px] text-text-muted tabular-nums ${
+                                isMe ? "justify-end" : "justify-start"
+                              }`}
+                            >
+                              {timeStr && <span>{timeStr}</span>}
+                              {isMe && (
+                                <>
+                                  {msg._sending ? (
+                                    <Clock size={11} className="text-text-muted" aria-label="Sending" />
+                                  ) : msg.is_read ? (
+                                    <CheckCheck
+                                      size={13}
+                                      className="text-secondary"
+                                      aria-label="Seen"
+                                    />
+                                  ) : (
+                                    <Check
+                                      size={12}
+                                      className="text-text-muted"
+                                      aria-label="Sent"
+                                    />
+                                  )}
+                                  {msg.id === lastMyMessageId && !msg._sending && (
+                                    <span className={msg.is_read ? "text-secondary font-medium" : ""}>
+                                      {msg.is_read ? "Seen" : "Sent"}
+                                    </span>
+                                  )}
+                                </>
+                              )}
+                            </div>
                           )}
                         </div>
                       </div>
                     </div>
                   );
                 })
+              )}
+
+              {/* Live Typing Indicator */}
+              {partnerTyping && !loading && (
+                <div className="flex justify-start mt-3">
+                  <div className="flex items-end gap-2">
+                    <div className="w-7 h-7 rounded-full bg-primary-soft border border-border text-primary flex items-center justify-center text-[10px] font-bold shrink-0">
+                      {getInitials(partnerName)}
+                    </div>
+                    <div className="px-4 py-3 rounded-2xl rounded-bl-sm bg-surface border border-border shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center gap-1.5">
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-secondary animate-bounce"
+                        style={{ animationDelay: "0ms" }}
+                      />
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-secondary animate-bounce"
+                        style={{ animationDelay: "150ms" }}
+                      />
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-secondary animate-bounce"
+                        style={{ animationDelay: "300ms" }}
+                      />
+                      <span className="sr-only">{partnerName || "Partner"} is typing</span>
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
           )}
@@ -674,7 +741,11 @@ export default function ChatThreadView({
                   ref={textareaRef}
                   rows={1}
                   value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNewMessage(val);
+                    onTyping?.(val.trim().length > 0);
+                  }}
                   onKeyDown={handleKeyDown}
                   placeholder={placeholder}
                   className="flex-1 min-h-[42px] max-h-[120px] resize-none bg-background text-foreground placeholder:text-text-muted border border-border rounded-xl px-3.5 py-2.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary transition-colors custom-scrollbar"

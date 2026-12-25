@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useContext, useMemo } from "react";
+import React, { useState, useEffect, useContext, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   User,
@@ -13,6 +13,8 @@ import {
   MapPin,
   Maximize2,
   ShieldCheck,
+  Check,
+  CheckCheck,
 } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
 import { useTranslation } from "../hooks/useTranslation";
@@ -77,6 +79,10 @@ export default function ChatWorkspace({ role = "customer" }) {
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [sending, setSending] = useState(false);
   const [isSendingLocation, setIsSendingLocation] = useState(false);
+  const [partnerTyping, setPartnerTyping] = useState(false);
+
+  const lastTypingPingRef = useRef(0);
+  const typingStopTimerRef = useRef(null);
 
   const isProvider = role === "provider";
 
@@ -113,17 +119,60 @@ export default function ChatWorkspace({ role = "customer" }) {
     }
   };
 
+  const sendTypingSignal = (bookingId, isTyping) => {
+    if (!bookingId) return;
+    api
+      .post(`/api/messages/booking/${bookingId}/typing`, { isTyping }, { silent: true })
+      .catch(() => {});
+  };
+
+  const handleTypingChange = (hasContent) => {
+    if (!selectedBookingId || isSelectedLocked) return;
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+    if (!hasContent) {
+      lastTypingPingRef.current = 0;
+      sendTypingSignal(selectedBookingId, false);
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTypingPingRef.current > 2500) {
+      lastTypingPingRef.current = now;
+      sendTypingSignal(selectedBookingId, true);
+    }
+    typingStopTimerRef.current = setTimeout(() => {
+      lastTypingPingRef.current = 0;
+      sendTypingSignal(selectedBookingId, false);
+    }, 3500);
+  };
+
   const fetchMessages = async (bookingId, silent = false) => {
     if (!silent) setLoadingMsgs(true);
     try {
       const response = await api.get(`/api/messages/booking/${bookingId}`, {
         silent: true,
       });
-      setMessages(
-        (response.data || []).map((m) =>
-          normalizeChatMessage(m, t("shared_location"))
-        )
+      const normalized = (response.data || []).map((m) =>
+        normalizeChatMessage(m, t("shared_location"))
       );
+      setMessages(normalized);
+      if (
+        user?.id &&
+        typeof document !== "undefined" &&
+        !document.hidden &&
+        normalized.some((m) => m.sender_id !== user.id && m.is_read === false)
+      ) {
+        api
+          .put(`/api/messages/booking/${bookingId}/read`, {}, { silent: true })
+          .catch(() => {});
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.booking_id === bookingId ? { ...c, unread_count: 0 } : c
+          )
+        );
+      }
     } catch (err) {
       if (!silent) setMessages([]);
       console.error("Error fetching messages:", err);
@@ -142,38 +191,67 @@ export default function ChatWorkspace({ role = "customer" }) {
     }
   }, [user, authLoading]);
 
-  // Clear pending composer draft when switching threads
+  // Clear pending composer draft and typing state when switching threads
   useEffect(() => {
     setNewMessage("");
     setSelectedMedia(null);
     setLocation(null);
+    setPartnerTyping(false);
+    lastTypingPingRef.current = 0;
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
   }, [selectedBookingId]);
 
-  // Visibility-aware message polling (skips pending bookings that return 403)
+  // Visibility-aware message + typing polling (skips pending bookings that return 403)
   useEffect(() => {
     if (!selectedBookingId) return;
     if (isSelectedPending) {
       setMessages([]);
+      setPartnerTyping(false);
       setLoadingMsgs(false);
       return;
     }
 
     fetchMessages(selectedBookingId, false);
 
-    const interval = setInterval(() => {
+    const fetchTyping = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      try {
+        const res = await api.get(
+          `/api/messages/booking/${selectedBookingId}/typing`,
+          { silent: true }
+        );
+        setPartnerTyping(Boolean(res.data?.isTyping));
+      } catch {
+        setPartnerTyping(false);
+      }
+    };
+
+    fetchTyping();
+
+    const msgInterval = setInterval(() => {
       if (typeof document !== "undefined" && !document.hidden) {
         fetchMessages(selectedBookingId, true);
       }
-    }, 5000);
+    }, 4500);
+
+    const typingInterval = setInterval(fetchTyping, 2500);
 
     const handleVisibility = () => {
-      if (!document.hidden) fetchMessages(selectedBookingId, true);
+      if (!document.hidden) {
+        fetchMessages(selectedBookingId, true);
+        fetchTyping();
+      }
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
-      clearInterval(interval);
+      clearInterval(msgInterval);
+      clearInterval(typingInterval);
       document.removeEventListener("visibilitychange", handleVisibility);
+      sendTypingSignal(selectedBookingId, false);
     };
   }, [selectedBookingId, isSelectedPending]);
 
@@ -222,9 +300,14 @@ export default function ChatWorkspace({ role = "customer" }) {
       }
 
       const newMsg = normalizeChatMessage(
-        { ...response.data.messageObj, sender_name: user?.name },
+        { ...response.data.messageObj, sender_name: user?.name, is_read: false },
         t("shared_location")
       );
+      if (typingStopTimerRef.current) {
+        clearTimeout(typingStopTimerRef.current);
+        typingStopTimerRef.current = null;
+      }
+      lastTypingPingRef.current = 0;
       setMessages((prev) => [...prev, newMsg]);
       setNewMessage("");
       setSelectedMedia(null);
@@ -489,6 +572,21 @@ export default function ChatWorkspace({ role = "customer" }) {
                             : "text-text-muted"
                         }`}
                       >
+                        {user?.id && conv.last_message_sender_id === user.id && (
+                          conv.last_message_is_read ? (
+                            <CheckCheck
+                              size={13}
+                              className="shrink-0 text-secondary"
+                              aria-label="Seen"
+                            />
+                          ) : (
+                            <Check
+                              size={12}
+                              className="shrink-0 text-text-muted"
+                              aria-label="Sent"
+                            />
+                          )
+                        )}
                         {preview.kind === "image" && (
                           <ImageIcon size={12} className="shrink-0 text-secondary" />
                         )}
@@ -561,8 +659,16 @@ export default function ChatWorkspace({ role = "customer" }) {
                         {statusMeta.label}
                       </Badge>
                     </div>
-                    <p className="text-xs text-text-muted truncate mt-0.5">
-                      {selectedConversation?.service_title}
+                    <p className="text-xs truncate mt-0.5">
+                      {partnerTyping ? (
+                        <span className="text-secondary font-semibold animate-pulse">
+                          typing…
+                        </span>
+                      ) : (
+                        <span className="text-text-muted">
+                          {selectedConversation?.service_title}
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -603,6 +709,8 @@ export default function ChatWorkspace({ role = "customer" }) {
                 isSendingLocation={isSendingLocation}
                 onSendMessage={handleSendMessage}
                 onRequestCurrentLocation={handleRequestCurrentLocation}
+                onTyping={handleTypingChange}
+                partnerTyping={partnerTyping}
                 sharedLocationLabel={t("shared_location")}
                 contextBanner={
                   <>

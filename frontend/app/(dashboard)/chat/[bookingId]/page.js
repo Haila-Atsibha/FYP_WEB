@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useContext } from "react";
+import { useState, useEffect, useContext, useRef } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Shield, MessageSquare } from "lucide-react";
@@ -38,7 +38,40 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [isSendingLocation, setIsSendingLocation] = useState(false);
+  const [partnerTyping, setPartnerTyping] = useState(false);
   const [error, setError] = useState("");
+
+  const lastTypingPingRef = useRef(0);
+  const typingStopTimerRef = useRef(null);
+
+  const sendTypingSignal = (isTyping) => {
+    if (!bookingId) return;
+    api
+      .post(`/api/messages/booking/${bookingId}/typing`, { isTyping }, { silent: true })
+      .catch(() => {});
+  };
+
+  const handleTypingChange = (hasContent) => {
+    if (!bookingId || chatLocked) return;
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+    if (!hasContent) {
+      lastTypingPingRef.current = 0;
+      sendTypingSignal(false);
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTypingPingRef.current > 2500) {
+      lastTypingPingRef.current = now;
+      sendTypingSignal(true);
+    }
+    typingStopTimerRef.current = setTimeout(() => {
+      lastTypingPingRef.current = 0;
+      sendTypingSignal(false);
+    }, 3500);
+  };
 
   useEffect(() => {
     if (!user || !bookingId) return;
@@ -72,6 +105,18 @@ export default function ChatPage() {
       .put("/api/notifications/mark-type", { type: "message" }, { silent: true })
       .catch(() => {});
 
+    const fetchTyping = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      try {
+        const res = await api.get(`/api/messages/booking/${bookingId}/typing`, {
+          silent: true,
+        });
+        if (active) setPartnerTyping(Boolean(res.data?.isTyping));
+      } catch {
+        if (active) setPartnerTyping(false);
+      }
+    };
+
     const interval = setInterval(async () => {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
@@ -79,21 +124,43 @@ export default function ChatPage() {
           silent: true,
         });
         if (active) {
-          setMessages((res.data || []).map((m) => normalizeChatMessage(m)));
+          const normalized = (res.data || []).map((m) => normalizeChatMessage(m));
+          setMessages(normalized);
+          if (
+            user?.id &&
+            normalized.some((m) => m.sender_id !== user.id && m.is_read === false)
+          ) {
+            api
+              .put(`/api/messages/booking/${bookingId}/read`, {}, { silent: true })
+              .catch(() => {});
+          }
         }
       } catch (e) {
         console.error("Polling error:", e);
       }
     }, 4000);
 
+    const typingInterval = setInterval(fetchTyping, 2500);
+    fetchTyping();
+
     const handleVisibility = async () => {
       if (document.hidden) return;
+      fetchTyping();
       try {
         const res = await api.get(`/api/messages/booking/${bookingId}`, {
           silent: true,
         });
         if (active) {
-          setMessages((res.data || []).map((m) => normalizeChatMessage(m)));
+          const normalized = (res.data || []).map((m) => normalizeChatMessage(m));
+          setMessages(normalized);
+          if (
+            user?.id &&
+            normalized.some((m) => m.sender_id !== user.id && m.is_read === false)
+          ) {
+            api
+              .put(`/api/messages/booking/${bookingId}/read`, {}, { silent: true })
+              .catch(() => {});
+          }
         }
       } catch {
         // Ignore silent refresh error
@@ -104,6 +171,9 @@ export default function ChatPage() {
     return () => {
       active = false;
       clearInterval(interval);
+      clearInterval(typingInterval);
+      if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
+      sendTypingSignal(false);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [bookingId, user]);
@@ -151,7 +221,13 @@ export default function ChatPage() {
       const normalized = normalizeChatMessage({
         ...res.data.messageObj,
         sender_name: user?.name,
+        is_read: false,
       });
+      if (typingStopTimerRef.current) {
+        clearTimeout(typingStopTimerRef.current);
+        typingStopTimerRef.current = null;
+      }
+      lastTypingPingRef.current = 0;
       setMessages((prev) => [...prev, normalized]);
       setNewMessage("");
       setSelectedMedia(null);
@@ -244,11 +320,19 @@ export default function ChatPage() {
                       {statusMeta.label}
                     </Badge>
                   </div>
-                  <p className="text-xs text-text-muted truncate mt-0.5">
-                    {booking?.title || "Service Request"}
-                    {booking?.total_price
-                      ? ` · ${formatCurrency(booking.total_price)}`
-                      : ""}
+                  <p className="text-xs truncate mt-0.5">
+                    {partnerTyping ? (
+                      <span className="text-secondary font-semibold animate-pulse">
+                        typing…
+                      </span>
+                    ) : (
+                      <span className="text-text-muted">
+                        {booking?.title || "Service Request"}
+                        {booking?.total_price
+                          ? ` · ${formatCurrency(booking.total_price)}`
+                          : ""}
+                      </span>
+                    )}
                   </p>
                 </div>
               </div>
@@ -285,6 +369,8 @@ export default function ChatPage() {
               isSendingLocation={isSendingLocation}
               onSendMessage={handleSendMessage}
               onRequestCurrentLocation={handleRequestCurrentLocation}
+              onTyping={handleTypingChange}
+              partnerTyping={partnerTyping}
               sharedLocationLabel="Shared Location"
               contextBanner={
                 <>
